@@ -1,0 +1,1 @@
+default_app_config = "apps.channel_advisor_l2.apps.ChannelAdvisorL2Config"

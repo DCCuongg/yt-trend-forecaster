@@ -1,0 +1,1 @@
+default_app_config = "apps.reports_l1.apps.ReportsL1Config"

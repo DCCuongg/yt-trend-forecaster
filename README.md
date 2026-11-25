@@ -67,50 +67,63 @@ yt-trend-forecaster/
 └── frontend/                         # [KHỐI 3] GIAO DIỆN DASHBOARD TRỰC QUAN HÓA
 ```
 
-## Kiến trúc backend
+### 2.2. Kiến trúc Backend (`backend/`)
 ```
-├── backend/                          # [KHỐI 2] DJANGO REST API & BẢO MẬT HỆ THỐNG
-│   ├── manage.py
-│   ├── .env.example                  # Mẫu biến môi trường (SECRET_KEY, DB_URL, HF_TOKEN, WORKER_API_KEY)
-│   ├── requirements-backend.txt      # django, drf, djangorestframework-simplejwt, django-cors-headers...
+backend/                                      # [KHỐI 2] DJANGO REST API, ASYNC QUEUE & BẢO MẬT
+├── manage.py
+├── Dockerfile                                # Chạy Gunicorn đa worker + Healthcheck chuẩn Production
+├── gunicorn.conf.py                          # Cấu hình preload_app=True tối ưu RAM Copy-on-Write cho Web Workers
+├── .env.example                              # Mẫu biến môi trường (DB_URL, REDIS_URL, PROCESS_ROLE, SYSTEM_ADMIN_KEY...)
+├── requirements-backend.txt                  # django, drf, simplejwt, gunicorn, celery, redis, django-redis, filelock...
+│
+├── core/                                     # Cấu hình hệ thống, Chính sách tối ưu & Bảo mật toàn cục
+│   ├── __init__.py
+│   ├── celery.py                             # Khởi tạo Celery App & định tuyến Queue (inference vs default)
+│   ├── health.py                             # Endpoint /api/v1/health/ kiểm tra DB, Redis & Model trên RAM
+│   ├── permissions.py                        # Custom Permissions (IsOwner, IsVerifiedUser, VerifyColabKey, VerifySystemKey)
+│   ├── settings.py                           # Cấu hình DB Pooling, Redis Cache, Throttling, CORS & JWT
+│   ├── urls.py                               # Định tuyến gốc (/api/v1/auth, /api/v1/reports, /health/, /system/...)
+│   ├── wsgi.py & asgi.py                     # Cổng giao tiếp máy chủ (Gunicorn/Uvicorn)
+│   └── policies/                             # Trung tâm quản lý chính sách tối ưu hóa hệ thống
+│       ├── optimization_policies.yaml        # Cấu hình Cache, Circuit Breaker, Role-based RAM, Polling & FE Delivery
+│       └── policy_loader.py                  # Đọc & validate chính sách từ YAML/ENV thành Singleton
+│
+├── apps/                                     # Chia theo từng Module nghiệp vụ độc lập
+│   ├── accounts/                             # [NGHIỆP VỤ 1] Quản lý Định danh & Bảo mật Người dùng
+│   │   ├── migrations/
+│   │   ├── models.py                         # Custom User Model, quản lý Role & khóa Quota nguyên tử bằng F()
+│   │   ├── serializers.py                    # Mã hóa mật khẩu (Hashing), Validate dữ liệu Đăng ký/Đăng nhập
+│   │   ├── views.py                          # API Login/Logout, Cấp phát & Làm mới JWT Token
+│   │   ├── urls.py                           # Route: /login, /register, /token/refresh, /profile
+│   │   └── admin.py                          # Quản trị User trên trang Django Admin
 │   │
-│   ├── core/                         # Cấu hình hệ thống & Bảo mật toàn cục
-│   │   ├── __init__.py
-│   │   ├── settings.py               # Cấu hình DB, CORS, JWT, Throttling (Chống spam request)
-│   │   ├── urls.py                   # Định tuyến gốc (/api/v1/auth, /api/v1/reports...)
-│   │   ├── wsgi.py & asgi.py         # Cổng giao tiếp máy chủ (Gunicorn/Uvicorn)
-│   │   └── permissions.py            # [BẢO MẬT] Custom Permissions dùng chung (IsOwner, IsVerifiedUser, VerifyColabKey)
+│   ├── reports_l1/                           # [NGHIỆP VỤ 2 - LEVEL 1] Dự báo Chuỗi thời gian & Báo cáo
+│   │   ├── migrations/
+│   │   ├── apps.py                           # Kích hoạt warmup nạp Model & Parquet vào RAM theo PROCESS_ROLE
+│   │   ├── models.py                         # TrendReport & MarketResearchItem kèm Meta.indexes tối ưu truy vấn
+│   │   ├── serializers.py                    # Tách List/Detail Serializer, Lazy Hydration & DTO chuẩn hóa cho FE
+│   │   ├── tasks.py                          # Celery background task thực thi suy luận, cập nhật tiến độ & hoàn Quota
+│   │   ├── views.py                          # API Async (HTTP 202), Prefetch/Annotate & endpoint /status/, /series/
+│   │   ├── urls.py                           # Route: /research, /list, /detail, /items/<id>/status, /items/<id>/series
+│   │   └── services/                         # Tách biệt Logic nghiệp vụ & Trình bày dữ liệu (Business & Delivery Layer)
+│   │       ├── circuit_breaker.py            # Quản lý trạng thái CLOSED/OPEN/HALF-OPEN cho Colab Worker
+│   │       ├── model_registry.py             # Singleton giữ Model + Index Parquet O(1) theo PROCESS_ROLE & Hot-Reload
+│   │       ├── inference_router.py           # Điều hướng Redis Cache + Circuit Breaker + Fallback thông minh
+│   │       ├── local_predictor.py            # Truy xuất O(1) từ ModelRegistry thay vì đọc đĩa mỗi request
+│   │       ├── status_tracker.py             # Ghi/đọc trạng thái tiến trình tác vụ Celery trên Redis Hash (<2ms)
+│   │       └── series_stitcher.py            # Ghép dữ liệu lịch sử (Parquet RAM) + dự báo (JSONB) & downsample
 │   │
-│   ├── apps/                         # Chia theo từng Module nghiệp vụ độc lập
-│   │   ├── accounts/                 # [NGHIỆP VỤ 1] Quản lý Định danh & Bảo mật Người dùng
-│   │   │   ├── migrations/
-│   │   │   ├── models.py             # Custom User Model, quản lý Role & hạn mức (Quota) gọi dự báo
-│   │   │   ├── serializers.py        # Mã hóa mật khẩu (Hashing), Validate dữ liệu Đăng ký/Đăng nhập
-│   │   │   ├── views.py              # API Login/Logout, Cấp phát & Làm mới JWT Token
-│   │   │   ├── urls.py               # Route: /login, /register, /token/refresh, /profile
-│   │   │   └── admin.py              # Quản trị User trên trang Django Admin
-│   │   │
-│   │   ├── reports_l1/               # [NGHIỆP VỤ 2 - LEVEL 1] Dự báo Chuỗi thời gian & Báo cáo
-│   │   │   ├── migrations/
-│   │   │   ├── models.py             # Bảng TrendReport (Gắn khóa ngoại User để cô lập dữ liệu cá nhân)
-│   │   │   ├── serializers.py        # Kiểm duyệt tham số đầu vào & đóng gói JSON biểu đồ
-│   │   │   ├── views.py              # API CRUD Report (Áp dụng IsAuthenticated & IsOwner permission)
-│   │   │   ├── urls.py               # Route: /predict, /history, /export
-│   │   │   └── services/             # Tách biệt Logic nghiệp vụ (Business Logic Layer)
-│   │   │       ├── inference_router.py  # Điều hướng Local/Colab (Đính kèm Secret Header bảo mật)
-│   │   │       └── local_predictor.py   # Load model từ cache & chạy dự báo
-│   │   │
-│   │   └── channel_advisor_l2/       # [NGHIỆP VỤ 3 - LEVEL 2] Phân tích Kênh & Gợi ý Trend
-│   │       ├── migrations/
-│   │       ├── models.py             # Lưu lịch sử quét kênh
-│   │       ├── serializers.py        # Validate URL/Channel ID (Chống SSRF / Malformed input)
-│   │       ├── views.py              # API phân tích kênh (Giới hạn Rate Limit tránh cạn Quota YouTube API)
-│   │       ├── urls.py               # Route: /analyze-channel, /niche-recommend
-│   │       └── services/
-│   │           ├── youtube_scraper.py   # Gọi YouTube Data API v3 an toàn qua API Key ẩn
-│   │           └── similarity_engine.py # Tính độ tương đồng Cosine/TF-IDF
-│   │
-│   └── model_cache/                  # Lưu tạm file trọng số Model tải từ Hugging Face
+│   └── channel_advisor_l2/                   # [NGHIỆP VỤ 3 - LEVEL 2] Phân tích Kênh & Gợi ý Trend
+│       ├── migrations/
+│       ├── models.py                         # Lưu lịch sử quét kênh
+│       ├── serializers.py                    # Validate URL/Channel ID (Chống SSRF / Malformed input)
+│       ├── views.py                          # API phân tích kênh (Giới hạn Rate Limit tránh cạn Quota YouTube API)
+│       ├── urls.py                           # Route: /analyze-channel, /niche-recommend
+│       └── services/
+│           ├── youtube_scraper.py            # Gọi YouTube Data API v3 an toàn qua API Key ẩn
+│           └── similarity_engine.py          # Tính độ tương đồng Cosine/TF-IDF
+│
+└── model_cache/                              # Lưu tạm file trọng số Model tải từ Hugging Face (khóa bằng filelock)
 ```
 
 ## Kiến Trúc frontend.

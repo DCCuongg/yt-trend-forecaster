@@ -1,0 +1,69 @@
+# ==============================================================================
+# CENTRALIZED BACKEND OPTIMIZATION & RESILIENCE POLICIES
+# ==============================================================================
+version: "1.1.0"
+
+# 1. Chính sách lưu trữ & nạp nóng mô hình trên RAM (In-Memory Singleton)
+model_registry:
+  warmup_on_startup: true               # Nạp sẵn PKL & Parquet vào RAM ngay khi worker khởi động
+  download_lock_timeout_sec: 120        # Khóa filelock tránh nhiều worker tải trùng từ HF Hub
+  indexed_lookup_enabled: true          # Chuyển Parquet thành dict O(1) thay vì lọc Pandas O(N)
+  hot_reload:
+    enabled: true
+    pubsub_channel: "yt_trend:artifact_reload"
+    verify_checksum: true
+
+# 2. Chính sách bộ nhớ đệm phân tán (Distributed Forecast Cache)
+forecast_cache:
+  enabled: true
+  ttl_seconds: 86400                    # Cache kết quả dự báo 24 giờ cho cùng (topic, date, horizon)
+  key_prefix: "yt_trend:forecast:v1"
+  cache_on_fallback: false              # Không cache dài hạn nếu kết quả sinh ra từ chế độ fallback khẩn cấp
+
+# 3. Chính sách Circuit Breaker & Retry cho Remote Colab Worker
+remote_inference:
+  connect_timeout_sec: 3.0              # Cắt nhanh sau 3s nếu tunnel chết (thay vì chờ 60s)
+  read_timeout_sec: 45.0
+  max_retries: 2
+  backoff_factor: 0.5
+  circuit_breaker:
+    failure_threshold: 3                # Lỗi 3 lần liên tiếp -> ngắt mạch sang LOCAL
+    recovery_timeout_sec: 60            # Sau 60s tự động thử lại 1 request thăm dò (HALF-OPEN)
+    redis_state_key: "yt_trend:cb:colab_worker"
+
+# 4. Chính sách xử lý bất đồng bộ & Hạn mức (Async Queue & Quota)
+execution_policy:
+  async_mode: true                      # True: Trả HTTP 202 & đẩy vào Celery | False: Chạy đồng bộ (Dev/Test)
+  refund_quota_on_failure: true         # Hoàn trả 1 lượt Quota nếu task suy luận thất bại hoàn toàn
+  task_soft_time_limit_sec: 90
+  task_hard_time_limit_sec: 120
+
+# 5. Chính sách phân tách tài nguyên theo vai trò tiến trình (Role-Based Loading)
+process_resource_policy:
+  enforce_role_isolation: true          # Tách biệt tài nguyên nạp vào RAM giữa Web API và Celery Worker
+  roles:
+    web:
+      load_ml_models: false             # Web Worker không chạy inference -> không nạp file .pkl vào RAM
+      load_gold_parquet: true           # Giữ Parquet trên RAM để phục vụ ghép dữ liệu lịch sử cho biểu đồ
+    worker:
+      load_ml_models: true              # Celery Worker nạp đầy đủ model .pkl để suy luận
+      load_gold_parquet: true
+
+# 6. Chính sách theo dõi trạng thái tác vụ trên Redis (Async Status Polling)
+status_tracking_policy:
+  redis_key_prefix: "yt_trend:task_status"
+  status_ttl_seconds: 3600              # Tự động xóa key trạng thái trên Redis sau 1 giờ
+  polling_backoff_ms: [1000, 2000, 4000] # Gợi ý chu kỳ polling giãn cách trả về qua header cho FE
+
+# 7. Chính sách đóng gói & truyền tải chuỗi thời gian lên Frontend (FE Delivery)
+frontend_delivery_policy:
+  default_historical_window_days: 30    # Số ngày dữ liệu thực tế nối trước target_date trên biểu đồ
+  max_historical_window_days: 90
+  lazy_series_hydration: true           # Chỉ nhúng sẵn chuỗi thời gian cho item đầu tiên trong báo cáo
+  auto_downsample_threshold_days: 90    # Tự động gom nhóm dữ liệu theo tuần nếu horizon > 90 ngày
+
+# 8. Chính sách tối ưu Level 2 Channel Advisor
+channel_advisor_policy:
+  cache_ttl_seconds: 21600              # Cache kết quả phân tích kênh 6 giờ trên Redis
+  max_recent_videos: 15                 # Số video gần nhất lấy từ kênh để trích xuất từ khóa TF-IDF
+  top_niche_recommendations: 5          # Số lượng ngách chủ đề gợi ý hàng đầu

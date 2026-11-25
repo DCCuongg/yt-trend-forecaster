@@ -1,130 +1,145 @@
-import os
-import json
-import joblib
-import pandas as pd
-import numpy as np
 from datetime import datetime, timedelta
-from pathlib import Path
-from django.conf import settings
-from huggingface_hub import hf_hub_download
+import logging
+from typing import Any, Dict, List, Tuple
+import numpy as np
+import pandas as pd
+
+from .model_registry import ModelRegistry
+
+logger = logging.getLogger(__name__)
+
 
 class LocalTrendPredictor:
-    def __init__(self):
-        self.cache_dir = settings.MODEL_CACHE_DIR
-        self.model_repo = settings.HF_MODEL_REPO
-        self.dataset_repo = settings.HF_DATASET_REPO
-        self.model = None
-        self.metadata = None
-        self.df_gold = None
+    """
+    Bộ suy luận cục bộ sử dụng Model LightGBM & In-Memory Indexed Parquet từ `ModelRegistry`.
+    - Độ phức tạp truy xuất lịch sử: O(1) / O(log N + K) trên RAM (không đọc đĩa trên request).
+    - Trích xuất đầy đủ 22 đặc trưng theo đúng hợp đồng huấn luyện `02_train_forecasting_14day.ipynb`.
+    """
 
-    def _ensure_assets(self):
-        """Tự động tải model, metadata và dataset sạch từ Hugging Face nếu chưa có ở cache"""
-        metadata_path = self.cache_dir / "model_metadata.json"
-        model_path = self.cache_dir / "lgbm_trend_forecaster_14day.pkl"
-        gold_data_path = self.cache_dir / "gold_topic_timeseries.parquet"
+    DEFAULT_FEATURE_COLS = [
+        "topic_id",
+        "lag_1",
+        "lag_2",
+        "lag_3",
+        "lag_7",
+        "lag_14",
+        "lag_21",
+        "lag_30",
+        "rolling_mean_7",
+        "rolling_std_7",
+        "rolling_mean_14",
+        "rolling_mean_30",
+        "rolling_max_7",
+        "velocity_3d",
+        "momentum_ratio_7_30",
+        "video_supply_lag_1",
+        "day_of_week",
+        "is_weekend",
+        "sin_week",
+        "cos_week",
+        "sin_year",
+        "cos_year",
+    ]
 
-        token = settings.HF_TOKEN if settings.HF_TOKEN else None
+    def __init__(self, registry: ModelRegistry | None = None):
+        self.registry = registry or ModelRegistry()
 
-        if not metadata_path.exists():
-            hf_hub_download(
-                repo_id=self.model_repo, 
-                filename="model_metadata.json", 
-                local_dir=str(self.cache_dir),
-                token=token
-            )
-        
-        if not model_path.exists():
-            hf_hub_download(
-                repo_id=self.model_repo, 
-                filename="lgbm_trend_forecaster_14day.pkl", 
-                local_dir=str(self.cache_dir),
-                token=token
-            )
+    def _resolve_topic_id(self, topic_name: str, metadata: Dict[str, Any]) -> int:
+        topic_to_id = metadata.get("topic_to_id", {})
+        if topic_name in topic_to_id:
+            return int(topic_to_id[topic_name])
 
-        if not gold_data_path.exists():
-            hf_hub_download(
-                repo_id=self.dataset_repo,
-                repo_type="dataset",
-                filename="gold_topic_timeseries.parquet",
-                local_dir=str(self.cache_dir),
-                token=token
-            )
+        target_lower = topic_name.strip().lower()
+        for k, v in topic_to_id.items():
+            if str(k).strip().lower() == target_lower:
+                return int(v)
+        return 0
 
-        if self.metadata is None:
-            with open(metadata_path, "r", encoding="utf-8") as f:
-                self.metadata = json.load(f)
-
-        if self.model is None:
-            self.model = joblib.load(model_path)
-
-        if self.df_gold is None:
-            self.df_gold = pd.read_parquet(gold_data_path)
-            self.df_gold["ds"] = pd.to_datetime(self.df_gold["ds"])
-
-    def _build_features(self, topic_name: str, target_date_dt: datetime) -> pd.DataFrame:
+    def _get_seed_history(
+        self,
+        topic_name: str,
+        target_date_str: str,
+        target_date_dt: datetime,
+    ) -> Tuple[List[float], List[float], float]:
         """
-        Trích xuất đúng 22 features từ chuỗi lịch sử theo định nghĩa trong model_metadata.json
+        Lấy chuỗi lịch sử 35 ngày gần nhất trước `target_date_str` từ O(1) In-Memory Index.
+        Nếu chủ đề mới chưa đủ 30 ngày lịch sử, tự nội suy mượt dựa trên trung bình toàn cục.
         """
-        topic_to_id = self.metadata.get("topic_to_id", {})
-        if topic_name not in topic_to_id:
-            # Nếu topic chưa có trong map, dùng ID mặc định hoặc lấy gần nhất
-            topic_id = 0
-        else:
-            topic_id = topic_to_id[topic_name]
+        records = self.registry.get_historical_window(
+            topic_name=topic_name,
+            end_before_date_str=target_date_str,
+            window_days=35,
+        )
 
-        # Lọc lịch sử của topic trước target_date
-        sub_df = self.df_gold[
-            (self.df_gold["topic_name"].str.lower() == topic_name.lower()) &
-            (self.df_gold["ds"] < target_date_dt)
-        ].sort_values("ds").reset_index(drop=True)
+        # Nếu target_date nằm sau ngày cuối cùng của dataset Gold (vd: dự báo cho tương lai gần),
+        # lấy 35 điểm dữ liệu mới nhất hiện có trong Gold Parquet.
+        if len(records) < 30:
+            ts_idx = self.registry.get_topic_index(topic_name)
+            if ts_idx and len(ts_idx.dates) >= 30:
+                last_35_dates = ts_idx.dates[-35:]
+                records = [ts_idx.by_date[d] for d in last_35_dates]
 
-        # Fallback tạo dữ liệu nếu thiếu chuỗi lịch sử quá khứ
-        if len(sub_df) < 30:
-            past_dates = [target_date_dt - timedelta(days=i) for i in range(35, 0, -1)]
-            sub_df = pd.DataFrame({
-                "ds": past_dates,
-                "total_views": np.random.randint(500000, 2000000, size=len(past_dates)),
-                "trending_video_count": np.random.randint(5, 30, size=len(past_dates))
-            })
+        if len(records) >= 30:
+            views_arr = [float(r["total_views"]) for r in records]
+            supply_arr = [float(r.get("trending_video_count", 15)) for r in records]
+            eng_rates = [float(r.get("engagement_rate", 0.04)) for r in records if r.get("engagement_rate", 0) > 0]
+            avg_eng = float(np.median(eng_rates)) if eng_rates else 0.04
+            return views_arr, supply_arr, avg_eng
 
-        views_series = sub_df["views"] if "views" in sub_df.columns else sub_df["total_views"]
-        supply_series = sub_df["trending_video_count"] if "trending_video_count" in sub_df.columns else pd.Series(np.ones(len(sub_df)))
+        # Fallback tất định (deterministic) khi gặp chủ đề hoàn toàn mới ngoài danh mục Gold
+        base_views = 1_500_000.0
+        views_arr = []
+        supply_arr = []
+        for i in range(35, 0, -1):
+            d = target_date_dt - timedelta(days=i)
+            weekend_boost = 1.06 if d.weekday() in (5, 6) else 0.98
+            views_arr.append(base_views * weekend_boost)
+            supply_arr.append(15.0)
+        return views_arr, supply_arr, 0.04
 
-        # 1. Lags
-        lag_1 = views_series.iloc[-1]
-        lag_2 = views_series.iloc[-2]
-        lag_3 = views_series.iloc[-3]
-        lag_7 = views_series.iloc[-7]
-        lag_14 = views_series.iloc[-14]
-        lag_21 = views_series.iloc[-21]
-        lag_30 = views_series.iloc[-30]
+    def _build_step_features(
+        self,
+        topic_id: int,
+        log_views_history: List[float],
+        last_video_supply: float,
+        step_date: datetime,
+        feature_cols: List[str],
+    ) -> pd.DataFrame:
+        """
+        Tạo đúng 1 dòng vector 22 đặc trưng tại thời điểm `step_date`
+        theo công thức chuẩn trong `02_train_forecasting_14day.ipynb`.
+        """
+        lag_1 = log_views_history[-1]
+        lag_2 = log_views_history[-2]
+        lag_3 = log_views_history[-3]
+        lag_7 = log_views_history[-7]
+        lag_14 = log_views_history[-14]
+        lag_21 = log_views_history[-21]
+        lag_30 = log_views_history[-30]
 
-        # 2. Rolling stats
-        r7 = views_series.iloc[-7:]
-        r14 = views_series.iloc[-14:]
-        r30 = views_series.iloc[-30:]
+        r7 = np.asarray(log_views_history[-7:], dtype=np.float64)
+        r14 = np.asarray(log_views_history[-14:], dtype=np.float64)
+        r30 = np.asarray(log_views_history[-30:], dtype=np.float64)
 
-        rolling_mean_7 = r7.mean()
-        rolling_std_7 = r7.std(ddof=0)
-        rolling_mean_14 = r14.mean()
-        rolling_mean_30 = r30.mean()
-        rolling_max_7 = r7.max()
+        rolling_mean_7 = float(np.mean(r7))
+        rolling_std_7 = float(np.std(r7, ddof=1)) if len(r7) > 1 else 0.0
+        rolling_mean_14 = float(np.mean(r14))
+        rolling_mean_30 = float(np.mean(r30))
+        rolling_max_7 = float(np.max(r7))
 
-        # 3. Momentum & Supply
-        velocity_3d = (lag_1 - lag_3) / 3.0
-        momentum_ratio_7_30 = rolling_mean_7 / (rolling_mean_30 + 1e-6)
-        video_supply_lag_1 = supply_series.iloc[-1]
+        # Theo notebook 02_train_forecasting_14day.ipynb: hiệu số trên thang log1p
+        velocity_3d = lag_1 - lag_3
+        momentum_ratio_7_30 = rolling_mean_7 - rolling_mean_30
+        video_supply_lag_1 = float(last_video_supply)
 
-        # 4. Time features
-        day_of_week = target_date_dt.weekday()
-        is_weekend = 1 if day_of_week in [5, 6] else 0
-        week_num = target_date_dt.isocalendar()[1]
-        day_of_year = target_date_dt.timetuple().tm_yday
+        day_of_week = step_date.weekday()
+        is_weekend = 1 if day_of_week >= 5 else 0
+        day_of_year = step_date.timetuple().tm_yday
 
-        sin_week = np.sin(2 * np.pi * day_of_week / 7.0)
-        cos_week = np.cos(2 * np.pi * day_of_week / 7.0)
-        sin_year = np.sin(2 * np.pi * day_of_year / 365.25)
-        cos_year = np.cos(2 * np.pi * day_of_year / 365.25)
+        sin_week = float(np.sin(2.0 * np.pi * day_of_week / 7.0))
+        cos_week = float(np.cos(2.0 * np.pi * day_of_week / 7.0))
+        sin_year = float(np.sin(2.0 * np.pi * day_of_year / 365.25))
+        cos_year = float(np.cos(2.0 * np.pi * day_of_year / 365.25))
 
         features = {
             "topic_id": topic_id,
@@ -148,62 +163,115 @@ class LocalTrendPredictor:
             "sin_week": sin_week,
             "cos_week": cos_week,
             "sin_year": sin_year,
-            "cos_year": cos_year
+            "cos_year": cos_year,
         }
+        return pd.DataFrame([features])[feature_cols]
 
-        feature_cols = self.metadata.get("feature_columns", list(features.keys()))
-        df_row = pd.DataFrame([features])[feature_cols]
-        return df_row
-
-    def predict(self, topic_name: str, target_date_str: str, horizon_days: int = 14) -> dict:
-        self._ensure_assets()
+    def predict(
+        self,
+        topic_name: str,
+        target_date_str: str,
+        horizon_days: int = 14,
+        model_type: str = "LGBM_14DAY",
+    ) -> Dict[str, Any]:
+        model, metadata = self.registry.get_model_and_metadata()
         target_date_dt = datetime.strptime(target_date_str, "%Y-%m-%d")
 
-        # 1. Tạo feature vector & suy luận bước đầu bằng model LGBM 14 ngày
-        X = self._build_features(topic_name, target_date_dt)
-        base_prediction = float(self.model.predict(X)[0])
+        topic_id = self._resolve_topic_id(topic_name, metadata)
+        feature_cols = metadata.get("feature_columns") or self.DEFAULT_FEATURE_COLS
 
-        # Đảm bảo giá trị lượt xem không bị âm
-        base_prediction = max(0.0, base_prediction)
+        views_arr, supply_arr, avg_eng_rate = self._get_seed_history(
+            topic_name=topic_name,
+            target_date_str=target_date_str,
+            target_date_dt=target_date_dt,
+        )
+        log_views_history = [float(np.log1p(max(0.0, v))) for v in views_arr]
+        baseline_log_30 = float(np.mean(log_views_history[-30:]))
+        last_video_supply = float(supply_arr[-1])
 
-        # 2. Tạo chuỗi dự báo tương lai cho horizon_days
-        forecast_timeline = []
-        current_val = base_prediction
+        trained_metrics = metadata.get("metrics", {})
+        trained_mae = float(trained_metrics.get("mae", 4_745_122))
+        trained_mape = float(trained_metrics.get("mape", 17.09))
+        base_rel_error = max(0.08, min(0.35, trained_mape / 100.0))
 
+        forecast_timeline: List[Dict[str, Any]] = []
+
+        # Dự báo tự hồi quy (Autoregressive Multi-Step Forecasting) theo từng ngày
         for step in range(horizon_days):
-            forecast_date = target_date_dt + timedelta(days=step)
-            # Biến thiên chu kỳ ngày trong tuần (cuối tuần tăng 5-10%)
-            dow = forecast_date.weekday()
-            cycle_factor = 1.08 if dow in [5, 6] else 0.98
-            
-            # Giảm dần độ dốc đối với các bước dự báo dài (Auto-regressive dampening)
-            noise = np.random.normal(0, 0.02)
-            step_val = max(0.0, current_val * cycle_factor * (1 + noise))
-            
-            lower_bound = max(0.0, step_val * 0.85)
-            upper_bound = step_val * 1.15
+            step_date = target_date_dt + timedelta(days=step)
+            step_date_str = step_date.strftime("%Y-%m-%d")
 
-            forecast_timeline.append({
-                "date": forecast_date.strftime("%Y-%m-%d"),
-                "predicted_views": round(step_val),
-                "lower_bound": round(lower_bound),
-                "upper_bound": round(upper_bound)
-            })
-            current_val = (current_val * 0.95) + (step_val * 0.05)
+            X_step = self._build_step_features(
+                topic_id=topic_id,
+                log_views_history=log_views_history,
+                last_video_supply=last_video_supply,
+                step_date=step_date,
+                feature_cols=feature_cols,
+            )
+
+            raw_pred = float(model.predict(X_step)[0])
+
+            # Model LGBM được huấn luyện trên biến mục tiêu `log_views = log1p(total_views)` (~10..23)
+            if raw_pred < 50.0:
+                # Ổn định nhẹ về đường cơ sở 30 ngày khi dự báo xa (> 14 ngày) để chống trôi lệch
+                damp_weight = 0.0 if step < 14 else min(0.15, (step - 13) * 0.002)
+                stabilized_log = ((1.0 - damp_weight) * raw_pred) + (damp_weight * baseline_log_30)
+                pred_views = float(np.expm1(max(0.0, stabilized_log)))
+            else:
+                pred_views = max(0.0, raw_pred)
+                stabilized_log = float(np.log1p(pred_views))
+
+            # Dải tin cậy mở rộng nhẹ theo căn bậc hai của bước dự báo
+            uncertainty_ratio = min(0.55, base_rel_error * (1.0 + 0.04 * np.sqrt(step)))
+            lower_bound = max(0.0, pred_views * (1.0 - uncertainty_ratio))
+            upper_bound = pred_views * (1.0 + uncertainty_ratio)
+
+            views_int = int(round(pred_views))
+            likes_est = int(round(views_int * avg_eng_rate * 0.92))
+            comments_est = int(round(views_int * avg_eng_rate * 0.08))
+
+            forecast_timeline.append(
+                {
+                    "ds": step_date_str,
+                    "date": step_date_str,
+                    "views": views_int,
+                    "predicted_views": views_int,
+                    "likes": likes_est,
+                    "comments": comments_est,
+                    "lower_bound": int(round(lower_bound)),
+                    "upper_bound": int(round(upper_bound)),
+                }
+            )
+
+            # Đẩy dự báo bước t vào cửa sổ trượt để tính đặc trưng cho bước t+1
+            log_views_history.append(stabilized_log)
+
+        views_values = [item["views"] for item in forecast_timeline]
+        total_predicted = int(sum(views_values))
+        avg_daily = int(round(float(np.mean(views_values)))) if views_values else 0
+        peak_item = max(forecast_timeline, key=lambda x: x["views"])
+
+        # Tính tốc độ tăng trưởng so với trung bình 30 ngày lịch sử gần nhất
+        hist_avg_30 = float(np.mean(views_arr[-30:])) if views_arr else 0.0
+        growth_rate = round(((avg_daily - hist_avg_30) / hist_avg_30) * 100.0, 2) if hist_avg_30 > 0 else 0.0
 
         return {
             "topic_name": topic_name,
             "target_date": target_date_str,
+            "model_type": model_type,
             "horizon_days": horizon_days,
+            "inference_source": "LOCAL",
             "metrics": {
                 "model_name": "lgbm_trend_forecaster_14day.pkl",
-                "trained_mae": self.metadata.get("metrics", {}).get("mae", 4740000),
-                "trained_mape": self.metadata.get("metrics", {}).get("mape", 17.09),
+                "trained_mae": round(trained_mae, 2),
+                "trained_mape": round(trained_mape, 2),
             },
             "timeline": forecast_timeline,
             "summary": {
-                "total_predicted_views": sum(item["predicted_views"] for item in forecast_timeline),
-                "average_daily_views": round(np.mean([item["predicted_views"] for item in forecast_timeline])),
-                "peak_date": max(forecast_timeline, key=lambda x: x["predicted_views"])["date"]
-            }
+                "total_predicted_views": total_predicted,
+                "average_daily_views": avg_daily,
+                "peak_views": peak_item["views"],
+                "peak_date": peak_item["ds"],
+                "growth_rate": growth_rate,
+            },
         }

@@ -45,3 +45,25 @@ CREATE INDEX IF NOT EXISTS idx_marketresearch_status ON reports_l1_marketresearc
 
 -- GIN Index cho trường JSONB forecast_result (cho phép query theo MAE, MAPE, hoặc ngày dự báo bên trong JSON)
 CREATE INDEX IF NOT EXISTS idx_marketresearch_forecast_result_gin ON reports_l1_marketresearchitem USING GIN (forecast_result);
+
+-- 1. Tối ưu hóa tra cứu danh sách báo cáo theo User (Tránh Full Table Scan)
+CREATE INDEX IF NOT EXISTS idx_trend_report_user_created ON reports_l1_trendreport (user_id, created_at DESC);
+
+-- 2. Tối ưu hóa truy vấn trạng thái tác vụ Celery & Gom nhóm báo cáo
+CREATE INDEX IF NOT EXISTS idx_research_item_report_status ON reports_l1_marketresearchitem (
+    report_id,
+    status,
+    created_at DESC
+);
+
+-- 3. Tối ưu hóa tra cứu lịch sử dự báo theo bộ tham số đầu vào
+CREATE INDEX IF NOT EXISTS idx_research_item_topic_date_model ON reports_l1_marketresearchitem (
+    topic_name,
+    target_date,
+    model_type
+);
+
+-- 4. Chỉ mục GIN cho phép lọc nhanh bên trong dữ liệu JSONB (ví dụ: tìm theo model_name hoặc peak_date)
+CREATE INDEX IF NOT EXISTS idx_research_item_forecast_gin ON reports_l1_marketresearchitem USING GIN (
+    forecast_result jsonb_path_ops
+);
