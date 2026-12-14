@@ -38,6 +38,8 @@ class MarketResearchItem(models.Model):
 
     class ModelChoice(models.TextChoices):
         LGBM_14DAY = "LGBM_14DAY", "LightGBM 14 Ngày"
+        NBEATSX_14DAY = "NBEATSX_14DAY", "N-BEATSx 14 Ngày"
+        TFT_14DAY = "TFT_14DAY", "TFT 14 Ngày"
         PROPHET_QUARTER = "PROPHET_QUARTER", "Prophet 1 Quý (90 Ngày)"
         LSTM_YEAR = "LSTM_YEAR", "LSTM Chuỗi Thời Gian 1 Năm (365 Ngày)"
 
@@ -132,6 +134,15 @@ class MarketResearchItem(models.Model):
             "model_name": metrics.get("model_name"),
             "trained_mae": metrics.get("trained_mae"),
             "trained_mape": metrics.get("trained_mape"),
+            # N-BEATSx / TFT: WAPE trên 5 kỳ rolling chung + mốc LastValue cùng kỳ, dải P10–P90 thật.
+            "notebook": metrics.get("notebook"),
+            "eval_wape": metrics.get("eval_wape"),
+            "eval_protocol": metrics.get("eval_protocol"),
+            "baseline_last_value_wape": metrics.get("baseline_last_value_wape"),
+            "trained_through": metrics.get("trained_through"),
+            "interval_kind": (self.forecast_result.get("interval") or {}).get("kind", "mape_heuristic"),
+            "in_sample": bool(self.forecast_result.get("in_sample", False)),
+            "forecast_origin": self.forecast_result.get("forecast_origin"),
             "inference_source": self.forecast_result.get("inference_source", "LOCAL"),
             "cache_hit": bool(self.forecast_result.get("cache_hit", False)),
             "fallback_used": bool(self.forecast_result.get("fallback_used", False)),

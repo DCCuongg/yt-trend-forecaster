@@ -23,5 +23,23 @@ max_requests_jitter = 100
 
 # Ghi log chuẩn ra stdout/stderr cho Docker
 accesslog = "-"
+
+
+def post_fork(server, worker):
+    """
+    Luồng nền (Redis Pub/Sub hot-reload) không được nhân bản qua fork(), nên mỗi Web Worker
+    tự mở listener riêng sau khi fork. Model/Parquet đã nạp ở master vẫn được chia sẻ CoW.
+    """
+    try:
+        from core.policies.policy_loader import get_policies
+        from apps.reports_l1.services.model_registry import ModelRegistry
+
+        if get_policies().get("model_registry.hot_reload.enabled", True):
+            registry = ModelRegistry()
+            registry._pubsub_started = False  # cờ có thể đã bị sao chép từ master
+            registry.start_pubsub_listener()
+    except Exception as exc:  # không để lỗi Redis làm chết worker
+        server.log.warning("Không thể khởi chạy Pub/Sub listener trong worker %s: %s", worker.pid, exc)
+
 errorlog = "-"
 loglevel = os.getenv("LOG_LEVEL", "info").lower()
