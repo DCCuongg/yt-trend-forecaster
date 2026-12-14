@@ -12,8 +12,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   git \
   && rm -rf /var/lib/apt/lists/*
 
-COPY requirements-backend.txt /app/
+COPY requirements-backend.txt requirements-ml.txt /app/
 RUN pip install --upgrade pip && pip install --no-cache-dir -r requirements-backend.txt
+
+# N-BEATSx + TFT cần torch (bản CPU, ~1 GB). Đặt INSTALL_DEEP_MODELS=0 để bỏ qua: khi đó
+# chỉ LightGBM chạy được, lệnh dự báo N-BEATSx/TFT sẽ thất bại và được hoàn quota.
+ARG INSTALL_DEEP_MODELS=1
+RUN if [ "$INSTALL_DEEP_MODELS" = "1" ]; then \
+      pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-ml.txt; \
+    fi
 
 COPY . /app/
 RUN mkdir -p /app/model_cache /app/staticfiles

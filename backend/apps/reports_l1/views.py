@@ -42,7 +42,7 @@ class TrendReportViewSet(viewsets.ModelViewSet):
                     filter=Q(research_items__status=MarketResearchItem.ExecutionStatus.SUCCESS),
                     distinct=True,
                 ),
-            )
+            ).order_by("-created_at", "-id")  # GROUP BY bỏ Meta.ordering -> phân trang không ổn định
         return base_qs.prefetch_related(
             Prefetch(
                 "research_items",
@@ -62,9 +62,12 @@ class TrendReportViewSet(viewsets.ModelViewSet):
 class MarketResearchItemViewSet(viewsets.ModelViewSet):
     """
     Quản lý và thực thi bất đồng bộ các lệnh nghiên cứu / dự báo thị trường.
+    Không cho PUT/PATCH: kết quả dự báo chỉ do Worker ghi (chống sửa kết quả / chuyển item
+    sang báo cáo của người khác).
     """
 
     permission_classes = [permissions.IsAuthenticated, IsOwner]
+    http_method_names = ["get", "post", "delete", "head", "options"]
 
     def get_queryset(self):
         return MarketResearchItem.objects.select_related("report").filter(
@@ -80,11 +83,14 @@ class MarketResearchItemViewSet(viewsets.ModelViewSet):
 
     def create(self, request, *args, **kwargs):
         user = request.user
+        # Kiểm tra quyền sở hữu báo cáo TRƯỚC khi validate chủ đề (không lộ thông tin cho báo cáo người khác)
+        try:
+            report_id = int(request.data.get("report"))
+        except (TypeError, ValueError):
+            return Response({"report": ["Trường 'report' phải là ID báo cáo (số nguyên)."]}, status=status.HTTP_400_BAD_REQUEST)
+        report = get_object_or_404(TrendReport, id=report_id, user=user)
         serializer = MarketResearchItemCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-
-        report_obj = serializer.validated_data["report"]
-        report = get_object_or_404(TrendReport, id=report_obj.id, user=user)
         force_refresh = bool(serializer.validated_data.pop("force_refresh", False))
 
         # 1. Khóa nguyên tử 1 lượt Quota ở tầng PostgreSQL (Bài toán 2)

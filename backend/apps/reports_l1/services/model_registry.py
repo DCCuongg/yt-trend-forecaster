@@ -4,8 +4,10 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import logging
+import os
 from pathlib import Path
 import shutil
+import socket
 import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -21,6 +23,11 @@ import redis
 from core.policies.policy_loader import get_policies
 
 logger = logging.getLogger(__name__)
+
+
+def current_process_id() -> str:
+    """Định danh tiến trình hiện tại (host:pid) để bỏ qua tín hiệu Pub/Sub do chính mình phát ra."""
+    return f"{socket.gethostname()}:{os.getpid()}"
 
 
 @dataclass(frozen=True)
@@ -154,12 +161,15 @@ class ModelRegistry:
     ) -> Tuple[Dict[str, TopicTimeSeriesIndex], List[Dict[str, Any]]]:
         """
         Chuyển toàn bộ bảng `gold_topic_timeseries.parquet` (80.726 dòng, 116 chủ đề)
-        thành cấu trúc từ điển O(1) theo `(topic_name_lower, ds)`.
+        thành cấu trúc từ điển O(1) theo `(topic_name, ds)`.
+
+        Khóa là `topic_name` giữ nguyên chữ hoa/thường: Gold có 7 cặp CATEGORY/TAG chỉ khác
+        chữ hoa (vd `Gaming` vs `gaming`, `Music` vs `music`) là 2 chuỗi khác nhau, không được gộp.
         """
         df = df_gold.copy()
         df["ds"] = pd.to_datetime(df["ds"])
         df["ds_str"] = df["ds"].dt.strftime("%Y-%m-%d")
-        df["topic_key"] = df["topic_name"].astype(str).str.strip().str.lower()
+        df["topic_key"] = df["topic_name"].astype(str).str.strip()
         df = df.sort_values(["topic_key", "ds"]).drop_duplicates(["topic_key", "ds_str"], keep="last")
 
         topic_index: Dict[str, TopicTimeSeriesIndex] = {}
@@ -360,6 +370,9 @@ class ModelRegistry:
                         if message and message.get("type") == "message":
                             try:
                                 payload = json.loads(message.get("data") or "{}")
+                                if payload.get("origin") == current_process_id():
+                                    # Tiến trình phát tín hiệu đã tự nạp lại rồi, không tải lại lần 2.
+                                    continue
                                 force_dl = bool(payload.get("force_download", False))
                                 logger.info("Nhận tín hiệu Hot-Reload từ Redis Pub/Sub: %s", payload)
                                 self.hot_reload(force_download=force_dl)
@@ -386,11 +399,26 @@ class ModelRegistry:
         with self._state_lock:
             return self._metadata or {}
 
-    def get_topic_index(self, topic_name: str) -> Optional[TopicTimeSeriesIndex]:
+    def resolve_topic_name(self, topic_name: str) -> Optional[str]:
+        """
+        Trả về tên chủ đề chuẩn trong Gold: khớp chính xác trước; nếu không, chỉ chấp nhận
+        khớp không phân biệt hoa/thường khi kết quả là DUY NHẤT (tránh nhầm `Gaming` với `gaming`).
+        """
         self.ensure_loaded(require_model=False)
-        key = topic_name.strip().lower()
+        key = (topic_name or "").strip()
         with self._state_lock:
-            return self._topic_index.get(key)
+            if key in self._topic_index:
+                return key
+            lowered = key.lower()
+            candidates = [name for name in self._topic_index if name.lower() == lowered]
+        return candidates[0] if len(candidates) == 1 else None
+
+    def get_topic_index(self, topic_name: str) -> Optional[TopicTimeSeriesIndex]:
+        canonical = self.resolve_topic_name(topic_name)
+        if canonical is None:
+            return None
+        with self._state_lock:
+            return self._topic_index.get(canonical)
 
     def get_point_by_date(self, topic_name: str, date_str: str) -> Optional[Dict[str, Any]]:
         """Tra cứu O(1) dữ liệu thực tế của 1 chủ đề tại đúng ngày `YYYY-MM-DD`."""
