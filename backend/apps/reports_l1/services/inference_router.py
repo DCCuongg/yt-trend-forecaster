@@ -12,6 +12,7 @@ from urllib3.util.retry import Retry
 from core.policies.policy_loader import get_policies
 from .circuit_breaker import ColabCircuitBreaker
 from .local_predictor import LocalTrendPredictor
+from .predictor_factory import get_predictor
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,16 @@ class InferenceRouter:
         self.circuit_breaker = circuit_breaker or ColabCircuitBreaker()
         self.policies = get_policies()
 
+    def _predict_local(self, topic_name: str, target_date_str: str, horizon_days: int, model_type: str) -> Dict[str, Any]:
+        """LightGBM dùng `local_predictor` (cho phép tiêm khi test); N-BEATSx/TFT dùng bộ suy luận riêng."""
+        predictor = self.local_predictor if model_type == "LGBM_14DAY" else get_predictor(model_type)
+        return predictor.predict(
+            topic_name=topic_name,
+            target_date_str=target_date_str,
+            horizon_days=horizon_days,
+            model_type=model_type,
+        )
+
     def _build_cache_key(
         self,
         topic_name: str,
@@ -44,8 +55,9 @@ class InferenceRouter:
         horizon_days: int,
         model_type: str,
     ) -> str:
-        prefix = self.policies.get("forecast_cache.key_prefix", "yt_trend:forecast:v1")
-        normalized_topic = "_".join(topic_name.strip().lower().split())
+        prefix = self.policies.get("forecast_cache.key_prefix", "yt_trend:forecast:v2")
+        # Giữ nguyên hoa/thường: `Gaming` (CATEGORY) và `gaming` (TAG) là 2 chuỗi khác nhau.
+        normalized_topic = "_".join(topic_name.strip().split())
         return f"{prefix}:{normalized_topic}:{target_date_str}:{horizon_days}:{model_type}"
 
     def _create_remote_session(self) -> requests.Session:
@@ -167,34 +179,19 @@ class InferenceRouter:
                 except Exception as exc:
                     self.circuit_breaker.record_failure(str(exc))
                     fallback_used = True
-                    result = self.local_predictor.predict(
-                        topic_name=topic_name,
-                        target_date_str=target_date_str,
-                        horizon_days=horizon_days,
-                        model_type=model_type,
-                    )
+                    result = self._predict_local(topic_name, target_date_str, horizon_days, model_type)
                     result["fallback_used"] = True
                     result["fallback_note"] = f"Remote Colab failed ({exc}); fallen back to Local"
             else:
                 # Cầu dao đang OPEN -> đi thẳng sang LOCAL trong 0ms
                 fallback_used = True
-                result = self.local_predictor.predict(
-                    topic_name=topic_name,
-                    target_date_str=target_date_str,
-                    horizon_days=horizon_days,
-                    model_type=model_type,
-                )
+                result = self._predict_local(topic_name, target_date_str, horizon_days, model_type)
                 result["fallback_used"] = True
                 result["fallback_note"] = (
                     f"Colab CircuitBreaker is {cb_state}; routed immediately to Local"
                 )
         else:
-            result = self.local_predictor.predict(
-                topic_name=topic_name,
-                target_date_str=target_date_str,
-                horizon_days=horizon_days,
-                model_type=model_type,
-            )
+            result = self._predict_local(topic_name, target_date_str, horizon_days, model_type)
 
         result["cache_hit"] = False
         result.setdefault("fallback_used", False)

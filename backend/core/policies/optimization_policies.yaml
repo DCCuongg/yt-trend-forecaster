@@ -17,7 +17,7 @@ model_registry:
 forecast_cache:
   enabled: true
   ttl_seconds: 86400                    # Cache kết quả dự báo 24 giờ cho cùng (topic, date, horizon)
-  key_prefix: "yt_trend:forecast:v1"
+  key_prefix: "yt_trend:forecast:v2"            # v2: khóa phân biệt hoa/thường + lịch sử theo ngày lịch
   cache_on_fallback: false              # Không cache dài hạn nếu kết quả sinh ra từ chế độ fallback khẩn cấp
 
 # 3. Chính sách Circuit Breaker & Retry cho Remote Colab Worker

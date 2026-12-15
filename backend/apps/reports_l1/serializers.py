@@ -1,8 +1,18 @@
+import logging
+
 from rest_framework import serializers
 
 from core.policies.policy_loader import get_policies
 from .models import MarketResearchItem, TrendReport
+from .services.local_predictor import ForecastInputError
+from .services.predictor_factory import MODEL_MAX_HORIZON, get_predictor
 from .services.series_stitcher import SeriesStitcherService
+
+logger = logging.getLogger(__name__)
+
+# Chỉ các model đã có trọng số thật, kèm horizon tối đa đã huấn luyện.
+# PROPHET_QUARTER / LSTM_YEAR chưa có model: trước đây bị định tuyến ngầm về LightGBM 14 ngày.
+AVAILABLE_MODEL_HORIZONS = MODEL_MAX_HORIZON
 
 
 class MarketResearchItemCreateSerializer(serializers.ModelSerializer):
@@ -32,15 +42,35 @@ class MarketResearchItemCreateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Số ngày dự báo (horizon_days) phải nằm trong khoảng từ 1 đến 365.")
         return value
 
+    def validate_model_type(self, value: str) -> str:
+        if value not in AVAILABLE_MODEL_HORIZONS:
+            raise serializers.ValidationError(
+                f"Model '{value}' chưa được triển khai. Hiện chỉ hỗ trợ: {', '.join(AVAILABLE_MODEL_HORIZONS)}."
+            )
+        return value
+
     def validate(self, attrs):
         model_type = attrs.get("model_type", MarketResearchItem.ModelChoice.LGBM_14DAY)
+        max_horizon = AVAILABLE_MODEL_HORIZONS[model_type]
         if not attrs.get("horizon_days"):
-            if model_type == MarketResearchItem.ModelChoice.LGBM_14DAY:
-                attrs["horizon_days"] = 14
-            elif model_type == MarketResearchItem.ModelChoice.PROPHET_QUARTER:
-                attrs["horizon_days"] = 90
-            elif model_type == MarketResearchItem.ModelChoice.LSTM_YEAR:
-                attrs["horizon_days"] = 365
+            attrs["horizon_days"] = max_horizon
+        if attrs["horizon_days"] > max_horizon:
+            raise serializers.ValidationError(
+                {"horizon_days": f"Model {model_type} chỉ dự báo tối đa {max_horizon} ngày."}
+            )
+
+        # Kiểm tra chủ đề & mốc ngày ngay khi nhận request (trước khi trừ quota / đẩy Celery).
+        try:
+            checked = get_predictor(model_type).validate_request(
+                attrs["topic_name"], str(attrs["target_date"]), attrs["horizon_days"]
+            )
+        except ForecastInputError as exc:
+            field = "topic_name" if exc.code == "topic_not_found" else "target_date"
+            raise serializers.ValidationError({field: exc.message})
+        except Exception as exc:  # Gold chưa nạp được (HF Hub lỗi...): để Worker báo lỗi chi tiết
+            logger.warning("Bỏ qua kiểm tra chủ đề vì không truy cập được Gold index: %s", exc)
+        else:
+            attrs["topic_name"] = checked["topic_name"]
         return attrs
 
 
@@ -74,6 +104,8 @@ class MarketResearchItemSummarySerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
+        # Kết quả dự báo chỉ do Worker ghi; client không được sửa report/status/forecast_result.
+        read_only_fields = fields
 
     def get_summary_metrics(self, obj: MarketResearchItem) -> dict:
         return obj.get_summary_metrics()
@@ -100,6 +132,7 @@ class MarketResearchItemDetailSerializer(MarketResearchItemSummarySerializer):
             "series",
             "forecast_result",
         )
+        read_only_fields = fields
 
     def get_has_hydrated_series(self, obj: MarketResearchItem) -> bool:
         return obj.status == MarketResearchItem.ExecutionStatus.SUCCESS and bool(obj.forecast_result)

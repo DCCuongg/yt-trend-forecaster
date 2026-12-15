@@ -11,11 +11,25 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./database:/docker-entrypoint-initdb.d:ro
+      # Không mount ./database vào docker-entrypoint-initdb.d nữa: các script SQL tạo bảng trùng
+      # với Django migrations làm `migrate` lỗi "relation already exists". Schema do Django quản lý.
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-yt_trend_db}" ]
       interval: 5s
       timeout: 5s
+      retries: 5
+
+  # Redis: Celery broker, cache dự báo, rate limiting, status tracker, Pub/Sub hot-reload
+  redis:
+    image: redis:7-alpine
+    container_name: yt_trend_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
       retries: 5
 
   backend:
@@ -26,8 +40,7 @@ services:
     restart: always
     command: >
       sh -c "python manage.py wait_for_db &&
-             python manage.py makemigrations &&
-             python manage.py migrate --fake-initial &&
+             python manage.py migrate --noinput &&
              python manage.py runserver 0.0.0.0:8000"
     volumes:
       - ./backend:/app
@@ -36,9 +49,42 @@ services:
       - "8000:8000"
     env_file:
       - ./backend/.env
+    environment:
+      PROCESS_ROLE: web
+      REDIS_URL: redis://redis:6379/0
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Celery Worker: rút tác vụ dự báo từ queue `inference`, nạp model .pkl + Gold Parquet
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: yt_trend_worker
+    restart: always
+    command: >
+      sh -c "python manage.py wait_for_db &&
+             celery -A core worker -Q inference,default --concurrency=1 --loglevel=info"
+    volumes:
+      - ./backend:/app
+      - model_cache_data:/app/model_cache
+    env_file:
+      - ./backend/.env
+    environment:
+      PROCESS_ROLE: worker
+      REDIS_URL: redis://redis:6379/0
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
 
 volumes:
   postgres_data:

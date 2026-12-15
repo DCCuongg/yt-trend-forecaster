@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.permissions import VerifySystemKey
+from apps.reports_l1.services.model_registry import current_process_id
 from core.policies.policy_loader import get_policies
 
 logger = logging.getLogger(__name__)
@@ -131,6 +132,7 @@ class SystemReloadArtifactsView(APIView):
                 {
                     "action": "RELOAD_ARTIFACTS",
                     "force_download": force_download,
+                    "origin": current_process_id(),
                     "triggered_at": time.time(),
                 }
             )

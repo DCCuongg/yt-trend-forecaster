@@ -17,6 +17,9 @@ SKIP_WARMUP_COMMANDS = {
     "test",
     "shell",
     "dbshell",
+    "wait_for_db",
+    "showmigrations",
+    "publish_deep_models",
 }
 
 
@@ -26,8 +29,9 @@ class ReportsL1Config(AppConfig):
     verbose_name = "Dự báo Xu hướng & Báo cáo Thị trường (Level 1)"
 
     def ready(self):
-        # Tránh chạy trùng lặp 2 lần khi Django autoreloader bật ở chế độ DEBUG
-        if os.environ.get("RUN_MAIN") == "false":
+        # `runserver` có autoreloader: tiến trình cha (không có RUN_MAIN) chỉ theo dõi file,
+        # chỉ tiến trình con (RUN_MAIN=true) mới phục vụ request -> chỉ nạp model ở tiến trình con.
+        if "runserver" in sys.argv and os.environ.get("RUN_MAIN") != "true" and "--noreload" not in sys.argv:
             return
 
         if any(cmd in sys.argv for cmd in SKIP_WARMUP_COMMANDS):
@@ -50,7 +54,10 @@ class ReportsL1Config(AppConfig):
                 )
 
         # 2. Lắng nghe kênh Redis Pub/Sub để Zero-Downtime Hot Reload (Bài toán 5)
-        if policies.get("model_registry.hot_reload.enabled", True):
+        # Với Gunicorn `preload_app=True`, ready() chạy ở master TRƯỚC khi fork: luồng nền không
+        # sống sót qua fork, nên listener được khởi động trong hook `post_fork` (gunicorn.conf.py).
+        running_gunicorn = "gunicorn" in os.path.basename(sys.argv[0] if sys.argv else "")
+        if policies.get("model_registry.hot_reload.enabled", True) and not running_gunicorn:
             try:
                 registry.start_pubsub_listener()
             except Exception as exc:

@@ -92,13 +92,11 @@ class StatusTracker:
 
         key = self._key(item_id)
         try:
-            pipe = client.pipeline()
-            pipe.hgetall(key)
-            pipe.hincrby(key, "poll_count", 1)
-            raw_data, new_poll_count = pipe.execute()
-
+            raw_data = client.hgetall(key)
             if not raw_data or "status" not in raw_data:
+                # Không HINCRBY trên key chưa tồn tại: sẽ tạo key "mồ côi" không có TTL trên Redis.
                 return None
+            new_poll_count = client.hincrby(key, "poll_count", 1)
 
             status_val = raw_data["status"]
             is_terminal = status_val in {"COMPLETED", "SUCCESS", "FAILED"}
