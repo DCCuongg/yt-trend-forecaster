@@ -227,3 +227,100 @@ frontend/
 
 ## Chạy dự án.
 
+Hệ thống gồm 5 thành phần: PostgreSQL, Redis, Backend Django (API), Celery Worker (chạy model) và Frontend React (Vite).
+Dữ liệu Gold và model LightGBM được Backend **tự tải từ Hugging Face** ở lần chạy đầu, rồi lưu vào `backend/model_cache/`.
+
+| Thành phần | Địa chỉ mặc định |
+|---|---|
+| Frontend (giao diện) | http://localhost:5173 |
+| Backend API | http://localhost:8000/api/v1/ |
+| Trang quản trị Django | http://localhost:8000/admin/ |
+
+### Cách 1: Docker (khuyến nghị)
+
+Yêu cầu: Docker Desktop, Node.js 20+.
+
+```bash
+# 1. Tạo file môi trường cho Backend (sửa SECRET_KEY, SYSTEM_ADMIN_KEY nếu triển khai thật)
+cp backend/.env.example backend/.env
+
+# 2. Chạy PostgreSQL + Redis + Backend + Celery Worker
+docker compose up --build -d
+
+# 3. Tạo tài khoản admin (hệ thống không có sẵn tài khoản nào)
+docker compose exec backend python manage.py createsuperuser
+
+# 4. Chạy Frontend
+cd frontend
+npm install
+npm run dev
+```
+
+Mở http://localhost:5173 và đăng nhập bằng tài khoản vừa tạo (hoặc đăng ký tài khoản mới ngay trên giao diện).
+
+- Lần build đầu lâu hơn vì cài `torch` (bản CPU, khoảng 1 GB) cho N-BEATSx/TFT. Chỉ cần LightGBM thì build với
+  `docker compose build --build-arg INSTALL_DEEP_MODELS=0`.
+- Dự báo chạy bất đồng bộ: Backend trả HTTP 202, Worker chạy model, giao diện tự hỏi trạng thái cho đến khi xong.
+
+### Cách 2: Chạy trực tiếp không dùng Docker
+
+Yêu cầu: Python 3.11+, Node.js 20+, PostgreSQL và Redis đang chạy trên máy (hoặc dùng `DATABASE_URL` của Neon.tech / Supabase).
+
+```bash
+# Backend
+cd backend
+python -m venv .venv
+.venv\Scripts\activate            # Windows (macOS/Linux: source .venv/bin/activate)
+pip install -r requirements-backend.txt
+cp .env.example .env              # đổi DB_HOST=localhost, REDIS_URL=redis://localhost:6379/0
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
+
+# Celery Worker (terminal khác, cùng virtualenv)
+celery -A core worker -Q inference,default --concurrency=1 --pool=solo
+
+# Frontend (terminal khác)
+cd frontend
+npm install
+npm run dev
+```
+
+Không muốn chạy Redis + Celery: đặt `EXECUTION_ASYNC_MODE=false` trong `backend/.env`, Backend sẽ chạy model ngay trong request.
+
+### Bật N-BEATSx và TFT
+
+LightGBM chạy được ngay. N-BEATSx (notebook 05) và TFT (notebook 06) cần thêm thư viện và trọng số:
+
+```bash
+cd backend
+pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-ml.txt
+
+# Đưa trọng số từ file ZIP mà notebook 05/06 xuất ra vào model_cache/
+python manage.py publish_deep_models --nbeatsx NF_NBEATSx_xxx.zip --tft TFT_14d_xxx.zip
+
+# Thêm --push (cần HF_TOKEN có quyền ghi) để đẩy lên HF_MODEL_REPO;
+# khi đó các máy khác tự tải trọng số, không cần ZIP.
+```
+
+Với Docker, chạy lệnh trên trong container `worker` và mount thư mục chứa ZIP (ví dụ `docker compose run --rm -v <thư mục ZIP>:/zips worker python manage.py publish_deep_models --nbeatsx /zips/... --tft /zips/...`).
+
+### Biến môi trường quan trọng (`backend/.env`)
+
+| Biến | Ý nghĩa |
+|---|---|
+| `DATABASE_URL` | Chuỗi kết nối PostgreSQL Cloud; để trống thì dùng `DB_HOST`, `DB_NAME`... |
+| `REDIS_URL` | Redis cho cache, hàng đợi Celery, trạng thái tác vụ |
+| `HF_TOKEN` | Chỉ cần khi repo Hugging Face private hoặc khi `--push` |
+| `INFERENCE_MODE` | `LOCAL` (mặc định) hoặc `REMOTE` (gửi sang Colab Worker qua `COLAB_WORKER_URL`) |
+| `YOUTUBE_API_KEY` | Khóa YouTube Data API v3 cho Level 2 (Tư vấn kênh). Để trống thì hồ sơ kênh là dữ liệu **mô phỏng** |
+| `EXECUTION_ASYNC_MODE` | `false` để chạy dự báo đồng bộ, không cần Celery |
+
+### Kiểm tra
+
+```bash
+cd backend && python manage.py test   # test Backend (2 test so khớp notebook tự bỏ qua nếu chưa có torch/trọng số)
+cd frontend && npm run lint && npm run build
+```
+
+Chi tiết giao diện và luật kiểm tra đầu vào của từng model: xem `frontend/README.md`.
