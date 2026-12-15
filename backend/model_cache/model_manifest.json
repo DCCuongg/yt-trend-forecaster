@@ -1,0 +1,22 @@
+{
+  "version_timestamp": "2026-11-25T17:47:54.538084+00:00",
+  "hf_model_repo": "cuongduongok/yt-trend-forecaster-models",
+  "hf_dataset_repo": "cuongduongok/yt-trend-forecaster-gold-data",
+  "artifacts": {
+    "metadata": {
+      "filename": "model_metadata.json",
+      "size_bytes": 2919,
+      "sha256": "11063f6a478daaba24b44b3c81e7e6cd9812bf1b50d7e9946c8f399f3a67a303"
+    },
+    "model": {
+      "filename": "lgbm_trend_forecaster_14day.pkl",
+      "size_bytes": 885219,
+      "sha256": "637090e1ee8e79301caf5e8b2864cbf70c8990f96c4fa3494931c58ef703366c"
+    },
+    "gold_parquet": {
+      "filename": "gold_topic_timeseries.parquet",
+      "size_bytes": 2389720,
+      "sha256": "4042e382acc93623ed2587d8519fa52fc92517bb898fba7d20cc90e17046b412"
+    }
+  }
+}

@@ -11,8 +11,6 @@ venv/
 !.env.example
 
 # ML artifacts and datasets
-*.parquet
-*.pkl
 *.pickle
 *.pt
 *.pth
@@ -34,7 +32,6 @@ frontend/.env.*.local
 frontend/.env
 
 # Django
-backend/model_cache/
 backend/db.sqlite3
 backend/staticfiles/
 backend/media/
