@@ -11,6 +11,10 @@ venv/
 !.env.example
 
 # ML artifacts and datasets
+<<<<<<< Updated upstream
+=======
+*.parquet
+>>>>>>> Stashed changes
 *.pickle
 *.pt
 *.pth
