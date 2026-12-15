@@ -854,11 +854,6 @@ textarea.input {
   color: var(--text-secondary);
 }
 
-.sparkline {
-  display: block;
-  overflow: visible;
-}
-
 .badge-row,
 .chip-list {
   display: flex;
@@ -1237,48 +1232,4 @@ textarea.input {
   text-align: center;
   font-size: 0.9rem;
   color: var(--text-secondary);
-}
-
-/* ForecastPanel: độ chính xác + thời điểm bùng nổ */
-.small-heading {
-  font-size: 0.875rem;
-  font-weight: 600;
-  margin: 0 0 6px;
-}
-.plain-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-  font-size: 0.875rem;
-}
-.burst-outlook,
-.accuracy {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--grid);
-}
-.mini-table {
-  border-collapse: collapse;
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-  margin-bottom: 6px;
-}
-.mini-table th,
-.mini-table td {
-  padding: 4px 12px 4px 0;
-  text-align: right;
-  border-bottom: 1px solid var(--grid);
-}
-.mini-table th:first-child {
-  text-align: left;
-  font-weight: 500;
-}
-.mini-table thead th {
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-.wape-bar {
-  display: block;
 }

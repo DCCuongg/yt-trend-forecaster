@@ -16,15 +16,6 @@ export default function NewForecastForm({ reportId, onSubmit, submitting, disabl
   const [topicInput, setTopicInput] = useState('')
   const [targetDate, setTargetDate] = useState('')
   const [modelType, setModelType] = useState('LGBM_14DAY')
-  // Chỉ cho chọn model đã được publish cùng metadata đánh giá chung. LightGBM là model mặc định của backend.
-  const { data: comparison, loading: modelsLoading, error: modelsError } = useFetchData(
-    () => reportsApi.modelComparison(), [],
-  )
-  const deployed = (m) => {
-    if (!m.available) return false
-    if (m.value === 'LGBM_14DAY') return true
-    return Boolean(comparison?.results?.find((r) => r.model_type === m.value)?.available)
-  }
   const [horizon, setHorizon] = useState(14)
   const [forceRefresh, setForceRefresh] = useState(false)
   const [touched, setTouched] = useState(false)
@@ -64,7 +55,7 @@ export default function NewForecastForm({ reportId, onSubmit, submitting, disabl
   } else if (gapDays > model.maxGapDays) {
     gapError = `Mốc cách ngày dữ liệu cuối ${gapDays} ngày, vượt giới hạn ${model.maxGapDays} ngày.`
   }
-  const canSubmit = Boolean(selectedTopic && effectiveDate && !dateError && !gapError && model && deployed(model) && !disabled)
+  const canSubmit = Boolean(selectedTopic && effectiveDate && !dateError && !gapError && model?.available && !disabled)
 
   const handleSubmit = (e) => {
     e.preventDefault()
@@ -83,12 +74,6 @@ export default function NewForecastForm({ reportId, onSubmit, submitting, disabl
   return (
     <form className="form" onSubmit={handleSubmit}>
       {topicsError && <Alert tone="critical">Không tải được danh mục chủ đề: {topicsError}</Alert>}
-      {modelsError && (
-        <Alert tone="warning">
-          Chưa kiểm tra được model nào đã publish. LightGBM vẫn dùng được; các model còn lại chỉ bật sau khi tải được
-          trạng thái đánh giá từ Backend.
-        </Alert>
-      )}
       <FormField
         id="topic"
         label="Chủ đề / từ khóa"
@@ -166,9 +151,8 @@ export default function NewForecastForm({ reportId, onSubmit, submitting, disabl
           }}
         >
           {MODEL_TYPES.map((m) => (
-            <option key={m.value} value={m.value} disabled={!deployed(m)}>
+            <option key={m.value} value={m.value} disabled={!m.available}>
               {m.label}
-              {deployed(m) ? '' : modelsLoading ? ' (đang kiểm tra)' : ' (chưa publish)'}
             </option>
           ))}
         </select>

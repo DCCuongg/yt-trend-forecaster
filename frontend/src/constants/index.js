@@ -16,8 +16,6 @@ export const API_PATHS = {
     itemStatus: (id) => `/api/v1/reports/items/${id}/status/`,
     itemSeries: (id) => `/api/v1/reports/items/${id}/series/`,
     topics: '/api/v1/reports/topics/',
-    topicTrends: '/api/v1/reports/topics/trends/',
-    models: '/api/v1/reports/models/',
   },
   advisor: {
     analyzeChannel: '/api/v1/advisor/analyze-channel/',

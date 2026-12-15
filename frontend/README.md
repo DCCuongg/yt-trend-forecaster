@@ -1,6 +1,6 @@
 # Frontend: YT Trend Forecaster
 
-React 19, Vite, React Router, Recharts và Axios. Giao diện tiếng Việt dùng API Django để dự báo lượt xem, theo dõi xu hướng, so sánh model và tư vấn ngách YouTube.
+React 19, Vite, React Router, Recharts và Axios. Giao diện tiếng Việt dùng API Django để dự báo lượt xem, quản lý báo cáo, danh mục chủ đề và tư vấn ngách YouTube.
 
 ## Chạy phát triển
 
@@ -21,8 +21,6 @@ Vite chuyển tiếp `/api/*` tới Django (`VITE_PROXY_TARGET`, mặc định `
 | `/reports` | Tạo, xem và xóa báo cáo | `/api/v1/reports/list/` |
 | `/reports/:id` | Chọn chủ đề/model, chạy dự báo, theo dõi tiến độ, xem/xóa kết quả | `/research/`, `/items/{id}/status/`, `/items/{id}/series/` |
 | `/topics` | Tìm và lọc danh mục CATEGORY/TAG trong Gold | `/api/v1/reports/topics/` |
-| `/trends` | Xếp hạng đà tăng, xem nhãn nóng/đỉnh và nhịp bùng nổ ước lượng | `/api/v1/reports/topics/trends/` |
-| `/models` | So sánh sai số các model đã publish với LastValue | `/api/v1/reports/models/` |
 | `/advisor` | Phân tích kênh, gợi ý ngách theo từ khóa, xem/xóa lịch sử | `/api/v1/advisor/*` |
 | `/profile` | Cập nhật hồ sơ và xem quota | `/api/v1/auth/profile/` |
 
@@ -38,9 +36,9 @@ Ba model chạy độc lập; kết quả không được trộn hoặc ensemble
 | `NBEATSX_14DAY` | Dự báo trực tiếp cả chân trời từ lịch sử và biến ngoại sinh | Ít nhất 140 ngày, độ phủ ≥ 90%, chủ đề còn dữ liệu sát mốc; không dự báo vượt khoảng trống |
 | `TFT_14DAY` | Dự báo trực tiếp đa chân trời bằng Temporal Fusion Transformer | Cùng điều kiện với N-BEATSx |
 
-Backend kiểm tra lại mọi đầu vào trước khi nhận yêu cầu. Model khác LightGBM chỉ được bật trong form khi API so sánh xác nhận model đã publish. Nếu yêu cầu chạy bất đồng bộ, frontend nhận HTTP 202 và polling trạng thái theo nhịp Backend; cần Redis và Celery worker. Có thể đặt `EXECUTION_ASYNC_MODE=false` để chạy đồng bộ.
+Backend kiểm tra lại mọi đầu vào trước khi nhận yêu cầu. Form cung cấp ba model độc lập; Backend kiểm tra artifact và dữ liệu trước khi chạy dự báo. Nếu yêu cầu chạy bất đồng bộ, frontend nhận HTTP 202 và polling trạng thái theo nhịp Backend; cần Redis và Celery worker. Có thể đặt `EXECUTION_ASYNC_MODE=false` để chạy đồng bộ.
 
-Kết quả gồm KPI, đường lịch sử/dự báo, dải dự báo nếu model cung cấp, phân tích mùa vụ theo thứ, độ dốc xu hướng, triển vọng bùng nổ và sai số đánh giá ngoài mẫu. Người dùng có thể đổi khoảng lịch sử và độ chi tiết ngày/tuần. Kỳ đánh giá chung được hiển thị từ dữ liệu Backend, không dùng holdout để chọn tham số.
+Kết quả gồm KPI, đường lịch sử/dự báo, dải dự báo nếu model cung cấp, phân tích mùa vụ theo thứ, độ dốc xu hướng, sai số đánh giá ngoài mẫu. Người dùng có thể đổi khoảng lịch sử và độ chi tiết ngày/tuần. Kỳ đánh giá chung được hiển thị từ dữ liệu Backend, không dùng holdout để chọn tham số.
 
 ## Tư vấn kênh
 

@@ -3,7 +3,6 @@ import Card from '../../components/common/Card'
 import DataTable from '../../components/common/DataTable'
 import { Alert, LoadingBlock } from '../../components/common/Loading'
 import StatTile from '../../components/common/StatTile'
-import TrendBadge from '../../components/common/TrendBadge'
 import { useDashboardFilter } from '../../hooks/useAuth'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useFetchData } from '../../hooks/useFetchData'
@@ -27,13 +26,6 @@ export default function TopicsPage() {
   const { data, loading, error } = useFetchData(
     () => reportsApi.listTopics({ topic_type: topicType || undefined, search: debouncedSearch || undefined }),
     [topicType, debouncedSearch],
-  )
-
-  // Nhãn xu hướng tải riêng: bảng vẫn hiện ngay, cột xu hướng điền vào khi có.
-  const { data: trends } = useFetchData(() => reportsApi.topicTrends(), [])
-  const trendOf = useMemo(
-    () => Object.fromEntries((trends?.results || []).map((t) => [`${t.topic_type}:${t.topic_name}`, t])),
-    [trends],
   )
 
   const topics = useMemo(() => [...(data?.results || [])].sort(SORTS[sortKey].fn), [data, sortKey])
@@ -95,14 +87,6 @@ export default function TopicsPage() {
             columns={[
               { key: 'topic_name', header: 'Chủ đề', render: (r) => <strong>{r.topic_name}</strong> },
               { key: 'topic_type', header: 'Loại', render: (r) => <span className="tag">{r.topic_type}</span> },
-              {
-                key: 'trend',
-                header: 'Xu hướng tuần',
-                render: (r) => {
-                  const t = trendOf[`${r.topic_type}:${r.topic_name}`]
-                  return t ? <TrendBadge label={t.label} text={t.label_text} /> : <span className="muted small">…</span>
-                },
-              },
               { key: 'range', header: 'Khoảng thời gian', render: (r) => `${formatDate(r.min_date)} → ${formatDate(r.max_date)}` },
               { key: 'total_days', header: 'Số ngày', align: 'right', render: (r) => formatNumber(r.total_days) },
               { key: 'latest_views', header: 'Lượt xem gần nhất', align: 'right', render: (r) => formatNumber(r.latest_views, { compact: true }) },

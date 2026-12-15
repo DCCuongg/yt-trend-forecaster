@@ -11,8 +11,6 @@ import { GuestRoute, PrivateRoute } from './PrivateRoute'
 const ReportsPage = lazy(() => import('../pages/DashboardL1/ReportsPage'))
 const ReportDetailPage = lazy(() => import('../pages/DashboardL1/ReportDetailPage'))
 const TopicsPage = lazy(() => import('../pages/DashboardL1/TopicsPage'))
-const TrendsPage = lazy(() => import('../pages/DashboardL1/TrendsPage'))
-const ModelsPage = lazy(() => import('../pages/DashboardL1/ModelsPage'))
 const ChannelAdvisorPage = lazy(() => import('../pages/ChannelAdvisorL2/ChannelAdvisorPage'))
 const ProfilePage = lazy(() => import('../pages/Auth/ProfilePage'))
 
@@ -36,8 +34,6 @@ export default function AppRoutes() {
           <Route path="/reports" element={page(ReportsPage)} />
           <Route path="/reports/:reportId" element={page(ReportDetailPage)} />
           <Route path="/topics" element={page(TopicsPage)} />
-          <Route path="/trends" element={page(TrendsPage)} />
-          <Route path="/models" element={page(ModelsPage)} />
           <Route path="/advisor" element={page(ChannelAdvisorPage)} />
           <Route path="/profile" element={page(ProfilePage)} />
           <Route path="*" element={<NotFoundPage />} />
