@@ -2,7 +2,9 @@ import { NavLink } from 'react-router-dom'
 
 const NAV_ITEMS = [
   { to: '/reports', label: 'Báo cáo dự báo', icon: '▤', level: 'Level 1' },
+  { to: '/trends', label: 'Xu hướng nóng', icon: '▲', level: 'Level 1' },
   { to: '/topics', label: 'Danh mục chủ đề', icon: '#', level: 'Level 1' },
+  { to: '/models', label: 'So sánh mô hình', icon: '≡', level: 'Level 1' },
   { to: '/advisor', label: 'Tư vấn kênh & ngách', icon: '◎', level: 'Level 2' },
   { to: '/profile', label: 'Tài khoản', icon: '◉' },
 ]

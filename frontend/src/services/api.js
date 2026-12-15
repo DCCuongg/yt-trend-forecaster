@@ -145,6 +145,10 @@ export const reportsApi = {
   getItemSeries: (id, params = {}) =>
     api.get(API_PATHS.reports.itemSeries(id), { params }).then((r) => r.data),
   listTopics: (params = {}) => api.get(API_PATHS.reports.topics, { params }).then((r) => r.data),
+  // Lần gọi đầu sau khi Gold nạp lại mất vài giây (STL cho mọi chủ đề), sau đó Backend trả từ bộ đệm.
+  topicTrends: (params = {}) =>
+    api.get(API_PATHS.reports.topicTrends, { params, timeout: 60000 }).then((r) => r.data),
+  modelComparison: () => api.get(API_PATHS.reports.models).then((r) => r.data),
 }
 
 export const advisorApi = {

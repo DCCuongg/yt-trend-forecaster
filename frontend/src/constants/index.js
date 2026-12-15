@@ -16,6 +16,8 @@ export const API_PATHS = {
     itemStatus: (id) => `/api/v1/reports/items/${id}/status/`,
     itemSeries: (id) => `/api/v1/reports/items/${id}/series/`,
     topics: '/api/v1/reports/topics/',
+    topicTrends: '/api/v1/reports/topics/trends/',
+    models: '/api/v1/reports/models/',
   },
   advisor: {
     analyzeChannel: '/api/v1/advisor/analyze-channel/',
@@ -25,11 +27,10 @@ export const API_PATHS = {
   },
 }
 
-// Chỉ LGBM_14DAY có model thật trên Hugging Face; Backend trả 400 cho PROPHET_QUARTER / LSTM_YEAR.
-// Ba model chạy độc lập để so sánh, không kết hợp kết quả. Luật kiểm tra khớp Backend:
+// Frontend chỉ cung cấp ba model dự báo độc lập để so sánh. Luật kiểm tra khớp Backend:
 // - recursive (LightGBM): dự báo từng ngày nối tiếp, đi qua được khoảng trống tối đa maxGapDays;
-// - direct (N-BEATSx, TFT): dự báo 14 ngày một lần từ ngày sau dữ liệu cuối, không nối qua khoảng trống,
-//   chỉ nhận chủ đề có >= minHistoryDays ngày lịch sử (phủ >= 90%) như lúc đánh giá trong notebook.
+// - direct (N-BEATSx, TFT): dự báo 14 ngày một lần từ ngày sau dữ liệu cuối,
+//   không nối qua khoảng trống, chỉ nhận chủ đề có >= minHistoryDays ngày lịch sử (phủ >= 90%) như lúc đánh giá.
 export const MODEL_TYPES = [
   {
     value: 'LGBM_14DAY',
@@ -93,7 +94,7 @@ export const USER_ROLES = [
   { value: 'STUDENT', label: 'Sinh viên' },
 ]
 
-// Màu biểu đồ đọc từ CSS custom properties (index.css) để tự đổi theo light/dark.
+// Màu biểu đồ đọc từ CSS custom properties (assets/global.css) để tự đổi theo light/dark.
 export const CHART_COLORS = {
   historical: 'var(--series-1)',
   forecast: 'var(--series-2)',

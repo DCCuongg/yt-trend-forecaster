@@ -1,53 +1,54 @@
-# Frontend: YT Trend Forecaster Dashboard
+# Frontend: YT Trend Forecaster
 
-React 19 + Vite + React Router + Recharts + Axios. The structure follows the "Kiến trúc frontend" section of the root README.
+React 19, Vite, React Router, Recharts và Axios. Giao diện tiếng Việt dùng API Django để dự báo lượt xem, theo dõi xu hướng, so sánh model và tư vấn ngách YouTube.
 
-## Running in development
+## Chạy phát triển
 
 ```bash
 cd frontend
 npm install
-cp .env.example .env.local   # optional
+cp .env.example .env.local   # tùy chọn
 npm run dev                  # http://localhost:5173
 ```
 
-The Vite dev server proxies every `/api/*` request to Django (`VITE_PROXY_TARGET`, default `http://localhost:8000`), so you don't need to configure CORS when developing.
-For a separate production build, set `VITE_API_BASE_URL` to the Backend's root URL, then run `npm run build`.
+Vite chuyển tiếp `/api/*` tới Django (`VITE_PROXY_TARGET`, mặc định `http://localhost:8000`). Khi build riêng, đặt `VITE_API_BASE_URL` thành địa chỉ gốc của Backend rồi chạy `npm run build`.
 
-## Pages
+## Các trang
 
-| Route | Description | Backend API |
+| Route | Chức năng | API chính |
 |---|---|---|
-| `/login`, `/register` | JWT login and registration | `/api/v1/auth/login/`, `/register/` |
-| `/reports` | Report list (create, delete) | `/api/v1/reports/list/` |
-| `/reports/:id` | Run a 14-day forecast, poll status, forecast chart, weekly seasonality, trend slope | `/research/`, `/items/{id}/status/`, `/items/{id}/series/`, `/topics/` |
-| `/topics` | Gold topic catalog (CATEGORY/TAG) | `/api/v1/reports/topics/` |
-| `/advisor` | Level 2: channel analysis, niche suggestions, history | `/api/v1/advisor/*` |
-| `/profile` | Personal details and quota | `/api/v1/auth/profile/` |
+| `/login`, `/register` | Đăng nhập, đăng ký và quản lý phiên JWT | `/api/v1/auth/login/`, `/register/`, `/refresh/`, `/logout/` |
+| `/reports` | Tạo, xem và xóa báo cáo | `/api/v1/reports/list/` |
+| `/reports/:id` | Chọn chủ đề/model, chạy dự báo, theo dõi tiến độ, xem/xóa kết quả | `/research/`, `/items/{id}/status/`, `/items/{id}/series/` |
+| `/topics` | Tìm và lọc danh mục CATEGORY/TAG trong Gold | `/api/v1/reports/topics/` |
+| `/trends` | Xếp hạng đà tăng, xem nhãn nóng/đỉnh và nhịp bùng nổ ước lượng | `/api/v1/reports/topics/trends/` |
+| `/models` | So sánh sai số các model đã publish với LastValue | `/api/v1/reports/models/` |
+| `/advisor` | Phân tích kênh, gợi ý ngách theo từ khóa, xem/xóa lịch sử | `/api/v1/advisor/*` |
+| `/profile` | Cập nhật hồ sơ và xem quota | `/api/v1/auth/profile/` |
 
-## Notes
+Thanh điều hướng hiển thị trạng thái Backend từ `/api/v1/health/`. Endpoint nạp lại model `/api/v1/system/reload-artifacts/` dùng system key nên không được gọi từ trình duyệt.
 
-- The forecast is asynchronous (HTTP 202). The page polls `/status/` at the interval the Backend suggests (1s → 2s → 4s).
-  To get past `PENDING`, Redis and a Celery worker must both be running (`celery -A core worker -Q inference`),
-  or set `EXECUTION_ASYNC_MODE=false` so the Backend runs the job synchronously.
-- Three models run **independently** (no blending), so their results can be compared side by side. Each one caps the horizon at 14 days.
+## Dự báo
 
-  | Model | Notebook | How it forecasts | Form rules (also enforced by the Backend) |
-  |---|---|---|---|
-  | `LGBM_14DAY` | 02 | Day by day (recursive) | ≥ 30 days of history; gap after the topic's last data point ≤ 60 days |
-  | `NBEATSX_14DAY` | 05 | All 14 days in one run, starting the day after the last Gold date | ≥ 140 days of history with ≥ 90% coverage; the topic must have data on the day before the start; no forecasting across a gap (you can only pick a sub-window inside those 14 days) |
-  | `TFT_14DAY` | 06 | Same as N-BEATSx | Same as N-BEATSx |
+Ba model chạy độc lập; kết quả không được trộn hoặc ensemble. Tất cả giới hạn tối đa 14 ngày.
 
-  - For N-BEATSx and TFT the band is a real P10–P90 quantile range.
-  - The footnote shows WAPE on the 5 rolling windows shared by notebooks 05 and 06, next to the LastValue baseline over the same windows.
-  - Target dates inside the training period are flagged as in-sample.
-- N-BEATSx/TFT weights are not in Git. To load them into the Backend from the notebook ZIPs:
+| Model | Cách dự báo | Điều kiện chọn ngày bắt đầu |
+|---|---|---|
+| `LGBM_14DAY` | Đệ quy từng ngày, dùng LightGBM và đặc trưng cửa sổ trượt | Ít nhất 30 ngày lịch sử; khoảng trống từ ngày có dữ liệu cuối không quá 60 ngày |
+| `NBEATSX_14DAY` | Dự báo trực tiếp cả chân trời từ lịch sử và biến ngoại sinh | Ít nhất 140 ngày, độ phủ ≥ 90%, chủ đề còn dữ liệu sát mốc; không dự báo vượt khoảng trống |
+| `TFT_14DAY` | Dự báo trực tiếp đa chân trời bằng Temporal Fusion Transformer | Cùng điều kiện với N-BEATSx |
 
-  ```bash
-  pip install --extra-index-url https://download.pytorch.org/whl/cpu -r backend/requirements-ml.txt
-  python manage.py publish_deep_models --nbeatsx NF_NBEATSx_xxx.zip --tft TFT_14d_xxx.zip [--push]
-  ```
+Backend kiểm tra lại mọi đầu vào trước khi nhận yêu cầu. Model khác LightGBM chỉ được bật trong form khi API so sánh xác nhận model đã publish. Nếu yêu cầu chạy bất đồng bộ, frontend nhận HTTP 202 và polling trạng thái theo nhịp Backend; cần Redis và Celery worker. Có thể đặt `EXECUTION_ASYNC_MODE=false` để chạy đồng bộ.
 
-  - `--push` uploads the files to `HF_MODEL_REPO` and needs an `HF_TOKEN` with write access. Once pushed, other machines download them automatically.
-  - With Docker, run the command inside the `worker` container, mounting the ZIP folder.
-- Seasonality and slope charts are computed in the browser (`src/utils/chartDataTransformer.js`) from the actual historical points returned by `/series/`.
+Kết quả gồm KPI, đường lịch sử/dự báo, dải dự báo nếu model cung cấp, phân tích mùa vụ theo thứ, độ dốc xu hướng, triển vọng bùng nổ và sai số đánh giá ngoài mẫu. Người dùng có thể đổi khoảng lịch sử và độ chi tiết ngày/tuần. Kỳ đánh giá chung được hiển thị từ dữ liệu Backend, không dùng holdout để chọn tham số.
+
+## Tư vấn kênh
+
+Trang Advisor gọi YouTube Data API v3 nếu Backend có `YOUTUBE_API_KEY`; khi không có key, Backend có thể trả hồ sơ mô phỏng và giao diện gắn nhãn nguồn này. Gợi ý ngách bằng từ khóa dùng dữ liệu Gold, không gọi YouTube API. API giới hạn tốc độ; kết quả phân tích được lưu vào lịch sử người dùng.
+
+## Kiểm tra giao diện
+
+```bash
+npm run lint
+npm run build
+```
