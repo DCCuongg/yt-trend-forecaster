@@ -1,0 +1,86 @@
+{
+  "benchmark": {
+    "created_at_utc": "2026-12-15T18:54:21.420335+00:00",
+    "topic_name": "Gaming",
+    "target_date": "2026-10-20",
+    "horizon_days": 14,
+    "warmup_runs_per_model": 1,
+    "measured_runs_per_model": 3,
+    "timing_note": "Median measures warm in-process inference; warmup_ms includes lazy initialization on first call.",
+    "accuracy_note": "Evaluation metrics are the values saved with each trained artifact; protocols may differ between models."
+  },
+  "results": [
+    {
+      "model_type": "LGBM_14DAY",
+      "model_name": "lgbm_trend_forecaster_14day.pkl",
+      "topic_name": "Gaming",
+      "target_date": "2026-10-20",
+      "horizon_days": 14,
+      "status": "SUCCESS",
+      "warmup_ms": 129.88,
+      "run_times_ms": [
+        129.999,
+        123.848,
+        124.434
+      ],
+      "median_ms": 124.434,
+      "eval_wape": null,
+      "trained_mape": 17.09,
+      "trained_mae": 4745122.0,
+      "baseline_last_value_wape": null,
+      "eval_protocol": null,
+      "in_sample": null,
+      "total_predicted_views": 22521258429,
+      "forecast_origin": null,
+      "error": ""
+    },
+    {
+      "model_type": "NBEATSX_14DAY",
+      "model_name": "N-BEATSx 14 ngày",
+      "topic_name": "Gaming",
+      "target_date": "2026-10-20",
+      "horizon_days": 14,
+      "status": "SUCCESS",
+      "warmup_ms": 7424.684,
+      "run_times_ms": [
+        197.412,
+        191.815,
+        196.955
+      ],
+      "median_ms": 196.955,
+      "eval_wape": 15.478,
+      "trained_mape": null,
+      "trained_mae": 13441727.6,
+      "baseline_last_value_wape": 15.445,
+      "eval_protocol": "rolling_5x14d_common",
+      "in_sample": false,
+      "total_predicted_views": 22584242176,
+      "forecast_origin": "2026-10-20",
+      "error": ""
+    },
+    {
+      "model_type": "TFT_14DAY",
+      "model_name": "TFT 14 ngày",
+      "topic_name": "Gaming",
+      "target_date": "2026-10-20",
+      "horizon_days": 14,
+      "status": "SUCCESS",
+      "warmup_ms": 593.901,
+      "run_times_ms": [
+        73.344,
+        75.825,
+        75.534
+      ],
+      "median_ms": 75.534,
+      "eval_wape": 15.605,
+      "trained_mape": null,
+      "trained_mae": 13552024.9,
+      "baseline_last_value_wape": 15.445,
+      "eval_protocol": "rolling_5x14d_common",
+      "in_sample": false,
+      "total_predicted_views": 23103837696,
+      "forecast_origin": "2026-10-20",
+      "error": ""
+    }
+  ]
+}
