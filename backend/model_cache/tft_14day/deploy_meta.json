@@ -1,0 +1,20 @@
+{
+  "evaluation": {
+    "protocol": "rolling_5x14d_common",
+    "wape": 15.605,
+    "mae": 13552024.9,
+    "rmse": 45301740.8,
+    "smape": 33.272,
+    "final_holdout_wape": 12.645,
+    "last_value_wape": 15.445,
+    "last_value_mae": 13413670.5,
+    "last_value_rmse": 43242299.1,
+    "last_value_smape": 33.381,
+    "last_value_final_holdout_wape": 12.242
+  },
+  "model_type": "TFT_14DAY",
+  "notebook": "06_train_tft.ipynb",
+  "source_zip": "TFT_14d_mo_nr7wk.zip",
+  "gold_sha256": "4042e382acc93623ed2587d8519fa52fc92517bb898fba7d20cc90e17046b412",
+  "trained_through": "2026-10-19"
+}
