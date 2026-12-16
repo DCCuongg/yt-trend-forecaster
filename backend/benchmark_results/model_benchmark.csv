@@ -1,0 +1,4 @@
+﻿model_type,model_name,topic_name,target_date,horizon_days,status,warmup_ms,run_times_ms,median_ms,eval_wape,trained_mape,trained_mae,baseline_last_value_wape,eval_protocol,in_sample,total_predicted_views,forecast_origin,error
+LGBM_14DAY,lgbm_trend_forecaster_14day.pkl,Gaming,2026-10-20,14,SUCCESS,129.88,"[129.999, 123.848, 124.434]",124.434,,17.09,4745122.0,,,,22521258429,,
+NBEATSX_14DAY,N-BEATSx 14 ngày,Gaming,2026-10-20,14,SUCCESS,7424.684,"[197.412, 191.815, 196.955]",196.955,15.478,,13441727.6,15.445,rolling_5x14d_common,False,22584242176,2026-10-20,
+TFT_14DAY,TFT 14 ngày,Gaming,2026-10-20,14,SUCCESS,593.901,"[73.344, 75.825, 75.534]",75.534,15.605,,13552024.9,15.445,rolling_5x14d_common,False,23103837696,2026-10-20,

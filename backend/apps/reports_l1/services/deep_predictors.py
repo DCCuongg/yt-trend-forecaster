@@ -21,6 +21,7 @@ from datetime import date, datetime, timedelta
 import json
 import logging
 from pathlib import Path
+import sys
 import threading
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -340,7 +341,25 @@ class NBeatsxPredictor(DirectForecaster):
         if target not in self._models:
             with self._load_lock:
                 if target not in self._models:
-                    from neuralforecast import NeuralForecast
+                    # Celery replaces stdout with LoggingProxy, which lacks the
+                    # ``encoding`` attribute Ray inspects while NeuralForecast
+                    # is imported. Expose the normal stream interface for that
+                    # import, then restore Celery's logger proxy immediately.
+                    original_stdout = sys.stdout
+                    if not hasattr(original_stdout, "encoding"):
+                        class _StdoutWithEncoding:
+                            def __init__(self, stream):
+                                self._stream = stream
+                                self.encoding = getattr(sys.__stdout__, "encoding", None) or "utf-8"
+
+                            def __getattr__(self, name):
+                                return getattr(self._stream, name)
+
+                        sys.stdout = _StdoutWithEncoding(original_stdout)
+                    try:
+                        from neuralforecast import NeuralForecast
+                    finally:
+                        sys.stdout = original_stdout
                     import torch
 
                     torch.set_num_threads(1)
