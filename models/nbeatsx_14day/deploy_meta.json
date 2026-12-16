@@ -1,0 +1,20 @@
+{
+  "evaluation": {
+    "protocol": "rolling_5x14d_common",
+    "wape": 15.478,
+    "mae": 13441727.6,
+    "rmse": 43654302.7,
+    "smape": 31.897,
+    "final_holdout_wape": 11.473,
+    "last_value_wape": 15.445,
+    "last_value_mae": 13413670.5,
+    "last_value_rmse": 43242299.1,
+    "last_value_smape": 33.381,
+    "last_value_final_holdout_wape": 12.242
+  },
+  "model_type": "NBEATSX_14DAY",
+  "notebook": "05_train_nbeatsx.ipynb",
+  "source_zip": "NF_NBEATSx_0vt49sqn.zip",
+  "gold_sha256": "4042e382acc93623ed2587d8519fa52fc92517bb898fba7d20cc90e17046b412",
+  "trained_through": "2026-10-19"
+}

@@ -1,8 +1,8 @@
 ﻿scenario,warmup_worker_ms,cached_worker_ms,worker_speedup_x,warmup_e2e_ms,cached_e2e_ms,e2e_speedup_x,cache_hit_verified
-L1 Forecast (LGBM_14DAY | Entertainment),77.0,1.0,77.0,361.01,300.63,1.2,True
-L1 Forecast (NBEATSX_14DAY | Entertainment),219.0,1.0,219.0,831.43,349.09,2.38,True
-L1 Forecast (TFT_14DAY | Entertainment),97.0,1.0,97.0,470.18,367.95,1.28,True
-L1 Forecast (LGBM_14DAY | Music),34.0,1.0,34.0,338.25,115.88,2.92,True
-L1 Forecast (NBEATSX_14DAY | Music),165.0,1.0,165.0,285.24,369.5,0.77,True
-L1 Forecast (TFT_14DAY | Music),107.0,1.0,107.0,313.53,334.28,0.94,True
-L2 Channel Advisor (@MrBeast),48.79,27.42,1.78,48.79,27.42,1.78,True
+L1 Forecast (LGBM_14DAY | Entertainment),755.0,13.0,58.08,2356.58,296.71,7.94,True
+L1 Forecast (NBEATSX_14DAY | Entertainment),1882.0,1.0,1882.0,3386.81,327.33,10.35,True
+L1 Forecast (TFT_14DAY | Entertainment),602.0,1.0,602.0,996.16,318.53,3.13,True
+L1 Forecast (LGBM_14DAY | Music),47.0,1.0,47.0,309.22,270.52,1.14,True
+L1 Forecast (NBEATSX_14DAY | Music),200.0,1.0,200.0,566.3,312.92,1.81,True
+L1 Forecast (TFT_14DAY | Music),79.0,1.0,79.0,304.4,372.93,0.82,True
+L2 Channel Advisor (@MrBeast),95.85,27.59,3.47,95.85,27.59,3.47,True

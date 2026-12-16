@@ -5,21 +5,24 @@ E2E Live Docker Benchmark Suite for yt-trend-forecaster
 Chạy kiểm thử hiệu năng và độ chính xác trực tiếp trên hệ thống Docker đang hoạt động:
 1. Đo tốc độ (Latency: Min, Median, Mean, P95, Max) toàn bộ các nhóm REST API (/api/v1/...).
 2. Kiểm chứng các bài toán tối ưu kiến trúc:
-   - Cold/Warm-up Inference vs Redis Distributed Cache Hit (L1 Models & L2 Channel Advisor).
-   - Redis Ephemeral Status Polling (< 2ms) & header X-Poll-Interval-Ms.
-   - Payload Splitting (List vs Detail) & Lazy Series Hydration.
-   - Role-Based Artifact Loading (web vs worker) qua /api/v1/health/.
-   - Atomic Quota Reservation dưới tải đồng thời (Concurrent Race-Condition Check).
+  - Cold/Warm-up Inference vs Redis Distributed Cache Hit (L1 Models & L2 Channel Advisor).
+  - Redis Ephemeral Status Polling (< 2ms) & header X-Poll-Interval-Ms.
+  - Payload Splitting (List vs Detail) & Lazy Series Hydration.
+  - Role-Based Artifact Loading (web vs worker) qua /api/v1/health/.
+  - Atomic Quota Reservation dưới tải đồng thời (Concurrent Race-Condition Check).
 3. Đánh giá độ chính xác (MAE, RMSE, MAPE, WAPE, Peak Timing Error, P10-P90 Coverage)
    của 3 mô hình LGBM_14DAY, NBEATSX_14DAY, TFT_14DAY trên 14 ngày cuối cùng của
    2 chủ đề phổ biến nhất trong gold_topic_timeseries.parquet.
+4. Lưu chuỗi dự đoán chi tiết từng ngày so với thực tế và vẽ biểu đồ PNG trực quan.
 
 Xuất kết quả ra thư mục `e2e_benchmarks/results/`:
 - benchmark_report.json
 - api_latency_benchmark.csv
 - optimization_comparison.csv
 - model_accuracy_14d.csv
+- daily_predictions_vs_actual.csv
 - BENCHMARK_SUMMARY.md
+- charts/*.png
 """
 
 from __future__ import annotations
@@ -27,15 +30,15 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import csv
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 import json
 import math
 import os
 from pathlib import Path
 import random
+import re
 import statistics
 import string
-import sys
 import time
 from typing import Any, Dict, List, Optional, Tuple
 import urllib.error
@@ -132,15 +135,14 @@ def load_ground_truth_last_14_days(
     """
     Đọc gold_topic_timeseries.parquet, tìm ngày cuối cùng của bộ dữ liệu,
     xác định `target_date` = max_date - (horizon_days - 1) ngày,
-    và trích xuất chuỗi thực tế (Ground Truth) 14 ngày cuối cho 2 chủ đề phổ biến nhất.
+    và trích xuất chuỗi thực tế (Ground Truth) 14 ngày cuối cùng 14 ngày lịch sử liền trước.
     """
     try:
         import pandas as pd
     except ImportError as exc:
         raise RuntimeError(
             "Không tìm thấy thư viện `pandas`/`pyarrow` để đọc file Parquet. "
-            "Hãy chạy script này bên trong container Docker (`docker compose exec -T backend python ...`) "
-            "hoặc cài đặt `pandas pyarrow` trên máy host."
+            "Hãy chạy script này bên trong container Docker hoặc cài đặt `pandas pyarrow` trên máy host."
         ) from exc
 
     df = pd.read_parquet(parquet_path)
@@ -154,9 +156,6 @@ def load_ground_truth_last_14_days(
     target_date_str = target_dt.strftime("%Y-%m-%d")
     max_date_str = global_max_dt.strftime("%Y-%m-%d")
 
-    # Lọc các chủ đề đủ điều kiện cho cả LightGBM, N-BEATSx và TFT:
-    # - Có dữ liệu ở ngày cuối cùng (global_max_dt) và ngay trước target_dt
-    # - Phủ >= 90% số ngày và có >= 140 ngày lịch sử trước target_dt
     past_df = df[df["ds"] < target_dt]
     topics_with_max = set(df[df["ds"] == global_max_dt]["topic_name"].unique())
 
@@ -169,7 +168,6 @@ def load_ground_truth_last_14_days(
         span_days = (target_dt - first_d).days
         obs_days = grp["ds"].nunique()
         coverage = obs_days / max(1, span_days)
-        # TFT & N-BEATSx yêu cầu quan sát tại ngày ngay trước origin (target_dt - 1 day)
         has_prev_day = (last_d == (target_dt - pd.Timedelta(days=1)))
         if span_days >= 140 and coverage >= 0.90 and has_prev_day:
             total_views = float(grp["total_views"].sum())
@@ -186,12 +184,10 @@ def load_ground_truth_last_14_days(
             if req_clean in eligible_map:
                 chosen_topics.append(req_clean)
             else:
-                # Khớp không phân biệt hoa/thường nếu duy nhất
                 matches = [t for t in eligible_map if t.lower() == req_clean.lower()]
                 if len(matches) == 1:
                     chosen_topics.append(matches[0])
 
-    # Bổ sung tự động từ top chủ đề phổ biến nhất nếu chưa đủ 2 chủ đề
     for topic, _, _ in eligible_scores:
         if len(chosen_topics) >= 2:
             break
@@ -216,6 +212,21 @@ def load_ground_truth_last_14_days(
                     "engagement_rate": round(float(row.get("engagement_rate", 0.0) or 0.0), 6),
                 }
             )
+
+        hist_start_dt = target_dt - pd.Timedelta(days=horizon_days)
+        hist_sub = (
+            df[(df["topic_name"] == topic) & (df["ds"] >= hist_start_dt) & (df["ds"] < target_dt)]
+            .sort_values("ds")
+            .drop_duplicates("ds_str", keep="last")
+        )
+        history_records = [
+            {
+                "ds": str(row["ds_str"]),
+                "total_views": int(round(float(row["total_views"]))),
+            }
+            for _, row in hist_sub.iterrows()
+        ]
+
         hist_views_sum, topic_type = eligible_map.get(topic, (0.0, "CATEGORY"))
         topics_ground_truth[topic] = {
             "topic_name": topic,
@@ -224,6 +235,7 @@ def load_ground_truth_last_14_days(
             "target_date": target_date_str,
             "end_date": max_date_str,
             "horizon_days": horizon_days,
+            "history_records": history_records,
             "records": records,
         }
 
@@ -261,16 +273,6 @@ def compute_forecast_accuracy(
     actual_records: List[Dict[str, Any]],
     forecast_timeline: List[Dict[str, Any]],
 ) -> Dict[str, Any]:
-    """
-    Tính bộ chỉ số sai số dự báo 14 ngày so với Ground Truth thực tế:
-    - MAE (Mean Absolute Error)
-    - RMSE (Root Mean Squared Error)
-    - MAPE (%) (Mean Absolute Percentage Error)
-    - WAPE (%) (Weighted Absolute Percentage Error - chuẩn đánh giá của N-BEATSx & TFT)
-    - Total Volume Error (%) (Sai lệch tổng lượt xem cả chu kỳ 14 ngày)
-    - Peak Timing Error (days) (Độ lệch ngày đạt đỉnh views giữa dự báo và thực tế)
-    - Interval Coverage P10-P90 (%) (Tỷ lệ ngày thực tế nằm trong dải tin cậy [lower_bound, upper_bound])
-    """
     actual_by_ds = {r["ds"]: r for r in actual_records}
     paired = []
     for pt in forecast_timeline:
@@ -287,7 +289,7 @@ def compute_forecast_accuracy(
                     "predicted_views": int(round(pred)),
                     "lower_bound": int(round(float(lo))) if lo is not None else None,
                     "upper_bound": int(round(float(hi))) if hi is not None else None,
-                    "abs_error": abs(pred - act),
+                    "abs_error": round(abs(pred - act), 2),
                     "pct_error": round((abs(pred - act) / act) * 100.0, 2) if act > 0 else None,
                 }
             )
@@ -309,14 +311,12 @@ def compute_forecast_accuracy(
     wape = (sum_abs_err / sum_actual) * 100.0 if sum_actual > 0 else 0.0
     total_vol_err_pct = ((sum_pred - sum_actual) / sum_actual) * 100.0 if sum_actual > 0 else 0.0
 
-    # Peak timing error (days)
     act_peak = max(paired, key=lambda x: x["actual_views"])
     pred_peak = max(paired, key=lambda x: x["predicted_views"])
     d_act = datetime.strptime(act_peak["ds"], "%Y-%m-%d").date()
     d_pred = datetime.strptime(pred_peak["ds"], "%Y-%m-%d").date()
     peak_timing_err_days = abs((d_pred - d_act).days)
 
-    # Interval coverage
     bounded = [p for p in paired if p["lower_bound"] is not None and p["upper_bound"] is not None]
     in_interval = sum(
         1 for p in bounded if p["lower_bound"] <= p["actual_views"] <= p["upper_bound"]
@@ -350,10 +350,6 @@ def wait_for_forecast_completion(
     item_id: int,
     timeout_sec: float = 120.0,
 ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
-    """
-    Polling endpoint `GET /api/v1/reports/items/{item_id}/status/` cho đến khi COMPLETED hoặc FAILED.
-    Ghi nhận toàn bộ độ trễ từng lần poll và header `X-Poll-Interval-Ms`.
-    """
     deadline = time.perf_counter() + timeout_sec
     poll_logs: List[Dict[str, Any]] = []
 
@@ -402,7 +398,6 @@ def run_benchmark_suite(args: argparse.Namespace) -> Dict[str, Any]:
         f"mode={health_snapshot.get('inference_mode')} | median={summarize_latencies(health_latencies)['median_ms']} ms"
     )
 
-    # Nạp Ground Truth 14 ngày cuối từ Parquet
     parquet_path = find_parquet_path()
     if not parquet_path:
         raise FileNotFoundError("Không tìm thấy gold_topic_timeseries.parquet để lấy 14 ngày cuối thực tế.")
@@ -415,7 +410,6 @@ def run_benchmark_suite(args: argparse.Namespace) -> Dict[str, Any]:
         f"14 ngày cuối bắt đầu từ target_date={eval_target_date} | Chủ đề test: {eval_topics}"
     )
 
-    # Tạo tài khoản benchmark riêng biệt để không ảnh hưởng dữ liệu người dùng thật
     rand_tag = "".join(random.choices(string.ascii_lowercase + string.digits, k=6))
     bench_user = f"bench_{rand_tag}"
     bench_pass = f"BenchPass@{rand_tag}99"
@@ -435,7 +429,7 @@ def run_benchmark_suite(args: argparse.Namespace) -> Dict[str, Any]:
         entry["last_status"] = code
         return code, body, hdrs, lat_ms, sz
 
-    # 1. Auth Endpoints (Register, Login, Profile, Refresh)
+    # 1. Auth Endpoints
     code, reg_body, _, _, _ = record_call(
         "POST /api/v1/auth/register/",
         "POST",
@@ -486,7 +480,7 @@ def run_benchmark_suite(args: argparse.Namespace) -> Dict[str, Any]:
         if "refresh" in ref_body:
             client.refresh_token = ref_body["refresh"]
 
-    # 2. Topic Catalog (O(1) In-Memory Parquet Index)
+    # 2. Topic Catalog
     for _ in range(args.api_iterations):
         record_call("GET /api/v1/reports/topics/", "GET", "/api/v1/reports/topics/")
         record_call("GET /api/v1/reports/topics/?search=game", "GET", "/api/v1/reports/topics/?search=game")
@@ -521,12 +515,12 @@ def run_benchmark_suite(args: argparse.Namespace) -> Dict[str, Any]:
 
     for topic in eval_topics:
         gt_records = gt_bundle["ground_truth"][topic]["records"]
+        hist_records = gt_bundle["ground_truth"][topic].get("history_records", [])
         for model_type in MODELS_TO_EVALUATE:
             print(f"  -> Testing {model_type} | topic='{topic}' | target_date={eval_target_date} ...")
 
-            # --- LẦN 1: FORCE REFRESH (Warm-up / Cold Inference - bỏ qua Redis Cache) ---
             t0_e2e = time.perf_counter()
-            code, create_res, create_hdrs, dispatch_ms, _ = record_call(
+            code, create_res, _, dispatch_ms, _ = record_call(
                 "POST /api/v1/reports/research/ (Async 202 Dispatch)",
                 "POST",
                 "/api/v1/reports/research/",
@@ -554,6 +548,7 @@ def run_benchmark_suite(args: argparse.Namespace) -> Dict[str, Any]:
             item_id = create_res["id"]
             created_item_ids.append(item_id)
 
+            final_st: Dict[str, Any] = {}
             if code == 202:
                 final_st, poll_logs = wait_for_forecast_completion(client, item_id, timeout_sec=args.timeout)
                 all_status_poll_logs.extend(poll_logs)
@@ -565,13 +560,12 @@ def run_benchmark_suite(args: argparse.Namespace) -> Dict[str, Any]:
                 worker_exec_ms = create_res.get("execution_duration_ms") or round(dispatch_ms, 2)
                 task_ok = True
 
-            # Lấy chuỗi chi tiết & kết quả dự báo của item vừa chạy
             _, detail_item, _, _, _ = record_call(
                 "GET /api/v1/reports/research/{id}/",
                 "GET",
                 f"/api/v1/reports/research/{item_id}/",
             )
-            _, series_resp, _, _, _ = record_call(
+            _, _, _, _, _ = record_call(
                 "GET /api/v1/reports/items/{id}/series/",
                 "GET",
                 f"/api/v1/reports/items/{item_id}/series/?granularity=daily&historical_days=30",
@@ -594,7 +588,7 @@ def run_benchmark_suite(args: argparse.Namespace) -> Dict[str, Any]:
             timeline = forecast_result.get("timeline") or []
             acc_metrics = compute_forecast_accuracy(gt_records, timeline)
 
-            # --- LẦN 2: CACHE HIT (Cùng tham số, force_refresh=False -> đọc từ Redis Cache) ---
+            # Lần 2: Cache Hit
             t0_cache = time.perf_counter()
             code_c, create_res_c, _, dispatch_cache_ms, _ = record_call(
                 "POST /api/v1/reports/research/ (Async 202 Dispatch)",
@@ -662,6 +656,7 @@ def run_benchmark_suite(args: argparse.Namespace) -> Dict[str, Any]:
                     "predicted_peak_date": acc_metrics["predicted_peak_date"],
                     "peak_timing_error_days": acc_metrics["peak_timing_error_days"],
                     "interval_coverage_pct": acc_metrics["interval_coverage_pct"],
+                    "history_records": hist_records,
                     "daily_comparison": acc_metrics["daily_comparison"],
                 }
             )
@@ -672,7 +667,6 @@ def run_benchmark_suite(args: argparse.Namespace) -> Dict[str, Any]:
 
     print("\n=== [3/4] KIỂM CHỨNG CÁC BÀI TOÁN TỐI ƯU HỆ THỐNG ===")
 
-    # Tối ưu A: Redis Ephemeral Status Polling (< 2ms, 0 SQL heavy query)
     poll_latencies = [p["latency_ms"] for p in all_status_poll_logs if p["status_code"] == 200]
     redis_poll_hits = sum(1 for p in all_status_poll_logs if p.get("source") == "redis")
     observed_backoff_headers = sorted(
@@ -693,7 +687,6 @@ def run_benchmark_suite(args: argparse.Namespace) -> Dict[str, Any]:
             "last_status": 200,
         }
 
-    # Tối ưu B: Payload Splitting & Lazy Series Hydration (Bài toán 4 & 9)
     list_latencies: List[float] = []
     list_sizes: List[int] = []
     detail_latencies: List[float] = []
@@ -729,7 +722,6 @@ def run_benchmark_suite(args: argparse.Namespace) -> Dict[str, Any]:
         ),
     }
 
-    # Tối ưu C: Level 2 Channel Advisor (Cold vs Redis 6h Cache + Niche Recommend)
     for _ in range(min(5, args.api_iterations)):
         record_call(
             "POST /api/v1/advisor/niche-recommend/",
@@ -738,7 +730,7 @@ def run_benchmark_suite(args: argparse.Namespace) -> Dict[str, Any]:
             payload={"keywords": ["gaming", "minecraft", "gameplay"], "category": "Gaming", "top_k": 5},
         )
 
-    code_adv1, adv_body1, _, adv_cold_ms, _ = record_call(
+    code_adv1, _, _, adv_cold_ms, _ = record_call(
         "POST /api/v1/advisor/analyze-channel/ (Cold)",
         "POST",
         "/api/v1/advisor/analyze-channel/",
@@ -766,7 +758,6 @@ def run_benchmark_suite(args: argparse.Namespace) -> Dict[str, Any]:
         )
     record_call("GET /api/v1/advisor/history/", "GET", "/api/v1/advisor/history/")
 
-    # Tối ưu D: Role-Based Artifact Isolation (Bài toán 6)
     mr_status = (health_snapshot.get("checks") or {}).get("model_registry") or {}
     optimization_results["role_based_resource_isolation"] = {
         "web_process_role": health_snapshot.get("process_role"),
@@ -779,7 +770,6 @@ def run_benchmark_suite(args: argparse.Namespace) -> Dict[str, Any]:
         ),
     }
 
-    # Tối ưu E: Atomic Quota Reservation dưới tải đồng thời (Bài toán 2)
     _, prof_before, _, _, _ = client.request("GET", "/api/v1/auth/profile/")
     rem_before = int(prof_before.get("remaining_quota", 0))
     burst_count = min(6, rem_before)
@@ -818,7 +808,6 @@ def run_benchmark_suite(args: argparse.Namespace) -> Dict[str, Any]:
             "dispatch_latencies_ms": [r["latency_ms"] for r in burst_results],
         }
 
-    # Dọn dẹp tài nguyên tạm sau benchmark nếu không truyền --keep-data
     if not args.keep_data:
         record_call("DELETE /api/v1/reports/list/{id}/", "DELETE", f"/api/v1/reports/list/{report_id}/")
         if client.refresh_token:
@@ -829,7 +818,6 @@ def run_benchmark_suite(args: argparse.Namespace) -> Dict[str, Any]:
                 payload={"refresh": client.refresh_token},
             )
 
-    # Tổng hợp bảng thống kê API
     api_summary_rows: List[Dict[str, Any]] = []
     for label, info in api_timings.items():
         stats = summarize_latencies(info["latencies"])
@@ -869,7 +857,205 @@ def run_benchmark_suite(args: argparse.Namespace) -> Dict[str, Any]:
 
 
 # ==============================================================================
-# EXPORT ARTIFACTS (JSON, CSVs, MARKDOWN SUMMARY)
+# CHART RENDERER (Actual vs Predicted PNGs)
+# ==============================================================================
+def _safe_slug(text: str) -> str:
+    return re.sub(r"[^a-zA-Z0-9_-]+", "_", text.strip()).strip("_") or "item"
+
+
+def _format_views_axis(val: float, _pos: Any) -> str:
+    abs_v = abs(val)
+    if abs_v >= 1_000_000:
+        return f"{val / 1_000_000:.1f}M"
+    if abs_v >= 1_000:
+        return f"{val / 1_000:.0f}K"
+    return f"{int(val)}"
+
+
+def render_forecast_charts(report: Dict[str, Any], charts_dir: Path) -> List[Path]:
+    """
+    Vẽ biểu đồ PNG so sánh Thực tế vs Dự báo 14 ngày:
+    - 1 biểu đồ chi tiết cho mỗi cặp (Chủ đề, Model) kèm vùng tin cậy P10-P90.
+    - 1 biểu đồ tổng hợp so sánh cả 3 models trên cùng 1 chủ đề.
+    """
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        from matplotlib.ticker import FuncFormatter
+    except ImportError:
+        print("  [WARN] Không tìm thấy `matplotlib`, bỏ qua bước vẽ biểu đồ PNG.")
+        return []
+
+    charts_dir.mkdir(parents=True, exist_ok=True)
+    saved_paths: List[Path] = []
+
+    success_rows = [
+        r for r in report.get("model_accuracy_14d", [])
+        if r.get("status") == "SUCCESS" and r.get("daily_comparison")
+    ]
+    if not success_rows:
+        return saved_paths
+
+    model_styles = {
+        "LGBM_14DAY": {"color": "#2563EB", "marker": "s", "label": "LightGBM (14d)"},
+        "NBEATSX_14DAY": {"color": "#D97706", "marker": "^", "label": "N-BEATSx (14d)"},
+        "TFT_14DAY": {"color": "#7C3AED", "marker": "D", "label": "TFT (14d)"},
+    }
+
+    # A. Biểu đồ riêng cho từng cặp (Chủ đề, Model)
+    for row in success_rows:
+        topic = row["topic_name"]
+        m_type = row["model_type"]
+        style = model_styles.get(m_type, {"color": "#2563EB", "marker": "o", "label": m_type})
+        hist = row.get("history_records") or []
+        daily = row["daily_comparison"]
+
+        hist_dates = [h["ds"][5:] for h in hist]
+        hist_vals = [h["total_views"] for h in hist]
+
+        fc_dates = [d["ds"][5:] for d in daily]
+        act_vals = [d["actual_views"] for d in daily]
+        pred_vals = [d["predicted_views"] for d in daily]
+        lo_vals = [d["lower_bound"] for d in daily]
+        hi_vals = [d["upper_bound"] for d in daily]
+
+        all_dates = hist_dates + fc_dates
+        x_hist = list(range(len(hist_dates)))
+        x_fc = list(range(len(hist_dates), len(all_dates)))
+
+        fig, ax = plt.subplots(figsize=(11, 5), dpi=150)
+        fig.patch.set_facecolor("white")
+        ax.set_facecolor("white")
+
+        if x_hist:
+            ax.plot(
+                x_hist, hist_vals,
+                color="#64748B", linestyle="-", linewidth=1.8, marker="o", markersize=4,
+                label="Lịch sử (14 ngày trước)",
+            )
+            ax.plot(
+                [x_hist[-1], x_fc[0]], [hist_vals[-1], act_vals[0]],
+                color="#111827", linestyle=":", linewidth=1.3,
+            )
+
+        if all(lo is not None and hi is not None for lo, hi in zip(lo_vals, hi_vals)):
+            ax.fill_between(
+                x_fc, lo_vals, hi_vals,
+                color=style["color"], alpha=0.14, label="Dải tin cậy P10–P90",
+            )
+
+        ax.plot(
+            x_fc, act_vals,
+            color="#111827", linewidth=2.3, marker="o", markersize=5,
+            label="Thực tế (Ground Truth)",
+        )
+        ax.plot(
+            x_fc, pred_vals,
+            color=style["color"], linewidth=2.2, linestyle="--",
+            marker=style["marker"], markersize=5,
+            label=f"Dự báo ({style['label']})",
+        )
+
+        ax.axvline(x=x_fc[0] - 0.5, color="#DC2626", linestyle="--", linewidth=1.2, alpha=0.8)
+
+        cov_str = f"{row['interval_coverage_pct']}%" if row.get("interval_coverage_pct") is not None else "N/A"
+        ax.set_title(
+            f"[{topic}] {style['label']} — Thực tế vs. Dự báo 14 ngày (Từ {row['target_date']})\n"
+            f"WAPE: {row['wape_pct']:.2f}%  |  MAPE: {row['mape_pct']:.2f}%  |  "
+            f"MAE: {row['mae']:,.0f}  |  Lệch đỉnh: {row['peak_timing_error_days']} ngày  |  Phủ P10–P90: {cov_str}",
+            fontsize=10.5, fontweight="bold", pad=12, color="#111827",
+        )
+        ax.set_ylabel("Lượt xem (Views)", fontsize=10, color="#1F2937")
+        ax.set_xlabel("Ngày (MM-DD)", fontsize=10, color="#1F2937")
+        ax.set_xticks(range(len(all_dates)))
+        ax.set_xticklabels(all_dates, rotation=45, ha="right", fontsize=8.5)
+        ax.yaxis.set_major_formatter(FuncFormatter(_format_views_axis))
+        ax.grid(True, linestyle="--", alpha=0.35, color="#CBD5E1")
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        ax.legend(loc="upper left", frameon=True, facecolor="white", edgecolor="#E2E8F0", fontsize=8.5)
+
+        plt.tight_layout()
+        out_file = charts_dir / f"{_safe_slug(topic)}_{m_type}_14d.png"
+        fig.savefig(out_file, dpi=150)
+        plt.close(fig)
+        saved_paths.append(out_file)
+
+    # B. Biểu đồ tổng hợp so sánh 3 models trên cùng 1 chủ đề
+    by_topic: Dict[str, List[Dict[str, Any]]] = {}
+    for row in success_rows:
+        by_topic.setdefault(row["topic_name"], []).append(row)
+
+    for topic, rows in by_topic.items():
+        ref = rows[0]
+        hist = ref.get("history_records") or []
+        daily_ref = ref["daily_comparison"]
+
+        hist_dates = [h["ds"][5:] for h in hist]
+        hist_vals = [h["total_views"] for h in hist]
+        fc_dates = [d["ds"][5:] for d in daily_ref]
+        act_vals = [d["actual_views"] for d in daily_ref]
+
+        all_dates = hist_dates + fc_dates
+        x_hist = list(range(len(hist_dates)))
+        x_fc = list(range(len(hist_dates), len(all_dates)))
+
+        fig, ax = plt.subplots(figsize=(11.5, 5.2), dpi=150)
+        fig.patch.set_facecolor("white")
+        ax.set_facecolor("white")
+
+        if x_hist:
+            ax.plot(
+                x_hist, hist_vals,
+                color="#64748B", linewidth=1.6, marker="o", markersize=3.5,
+                label="Lịch sử (14 ngày trước)",
+            )
+            ax.plot([x_hist[-1], x_fc[0]], [hist_vals[-1], act_vals[0]], color="#111827", linestyle=":", linewidth=1.3)
+
+        ax.plot(
+            x_fc, act_vals,
+            color="#111827", linewidth=2.6, marker="o", markersize=5.5,
+            label="Thực tế (Ground Truth)", zorder=5,
+        )
+
+        for row in rows:
+            m_type = row["model_type"]
+            style = model_styles.get(m_type, {"color": "#2563EB", "marker": "o", "label": m_type})
+            pred_vals = [d["predicted_views"] for d in row["daily_comparison"]]
+            ax.plot(
+                x_fc, pred_vals,
+                color=style["color"], linewidth=2.0, linestyle="--",
+                marker=style["marker"], markersize=4.8,
+                label=f"{style['label']} (WAPE {row['wape_pct']:.2f}%)",
+            )
+
+        ax.axvline(x=x_fc[0] - 0.5, color="#DC2626", linestyle="--", linewidth=1.2, alpha=0.8)
+        ax.set_title(
+            f"[{topic}] So sánh tổng hợp 3 mô hình dự báo vs. Thực tế (14 ngày cuối)",
+            fontsize=11, fontweight="bold", pad=12, color="#111827",
+        )
+        ax.set_ylabel("Lượt xem (Views)", fontsize=10, color="#1F2937")
+        ax.set_xlabel("Ngày (MM-DD)", fontsize=10, color="#1F2937")
+        ax.set_xticks(range(len(all_dates)))
+        ax.set_xticklabels(all_dates, rotation=45, ha="right", fontsize=8.5)
+        ax.yaxis.set_major_formatter(FuncFormatter(_format_views_axis))
+        ax.grid(True, linestyle="--", alpha=0.35, color="#CBD5E1")
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        ax.legend(loc="upper left", frameon=True, facecolor="white", edgecolor="#E2E8F0", fontsize=8.5)
+
+        plt.tight_layout()
+        comp_file = charts_dir / f"{_safe_slug(topic)}_all_models_comparison.png"
+        fig.savefig(comp_file, dpi=150)
+        plt.close(fig)
+        saved_paths.append(comp_file)
+
+    return saved_paths
+
+
+# ==============================================================================
+# EXPORT ARTIFACTS (JSON, CSVs, PNG CHARTS, MARKDOWN SUMMARY)
 # ==============================================================================
 def export_benchmark_outputs(report: Dict[str, Any], output_dir: Path) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -915,7 +1101,33 @@ def export_benchmark_outputs(report: Dict[str, Any], output_dir: Path) -> None:
         w.writeheader()
         w.writerows(report["model_accuracy_14d"])
 
-    # 5. Human-readable Markdown Summary
+    # 5. Daily Predictions vs Actual CSV
+    daily_csv = output_dir / "daily_predictions_vs_actual.csv"
+    daily_fields = [
+        "topic_name", "model_type", "ds", "actual_views", "predicted_views",
+        "lower_bound", "upper_bound", "abs_error", "pct_error",
+    ]
+    daily_rows: List[Dict[str, Any]] = []
+    for r in report["model_accuracy_14d"]:
+        if r.get("status") != "SUCCESS":
+            continue
+        for day_pt in r.get("daily_comparison") or []:
+            daily_rows.append(
+                {
+                    "topic_name": r["topic_name"],
+                    "model_type": r["model_type"],
+                    **day_pt,
+                }
+            )
+    with daily_csv.open("w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=daily_fields, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(daily_rows)
+
+    # 6. Render PNG Charts
+    chart_files = render_forecast_charts(report, output_dir / "charts")
+
+    # 7. Human-readable Markdown Summary
     meta = report["benchmark_metadata"]
     opt = report["optimization_checks"]
     md_lines = [
@@ -995,15 +1207,28 @@ def export_benchmark_outputs(report: Dict[str, Any], output_dir: Path) -> None:
             f"{r['peak_timing_error_days']} | {cov} |"
         )
 
+    if chart_files:
+        md_lines += [
+            "",
+            "---",
+            "",
+            "## 4. Biểu Đồ Trực Quan Hóa Dự Báo vs. Thực Tế",
+            "",
+        ]
+        for cf in chart_files:
+            md_lines.append(f"- `{cf.name}`: `charts/{cf.name}`")
+
     md_path = output_dir / "BENCHMARK_SUMMARY.md"
     md_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
 
     print("\n=== [4/4] ĐÃ XUẤT KẾT QUẢ BENCHMARK ===")
-    print(f"  - Báo cáo Markdown : {md_path}")
-    print(f"  - Báo cáo JSON đầy đủ: {json_path}")
-    print(f"  - Độ trễ API (CSV)   : {api_csv}")
-    print(f"  - Warm-up/Cache (CSV): {opt_csv}")
-    print(f"  - Độ chính xác (CSV) : {acc_csv}")
+    print(f"  - Báo cáo Markdown    : {md_path}")
+    print(f"  - Báo cáo JSON đầy đủ : {json_path}")
+    print(f"  - Độ trễ API (CSV)    : {api_csv}")
+    print(f"  - Warm-up/Cache (CSV) : {opt_csv}")
+    print(f"  - Độ chính xác (CSV)  : {acc_csv}")
+    print(f"  - Dự báo từng ngày    : {daily_csv}")
+    print(f"  - Số biểu đồ PNG đã vẽ: {len(chart_files)} file trong {output_dir / 'charts'}")
 
 
 def parse_args() -> argparse.Namespace:
