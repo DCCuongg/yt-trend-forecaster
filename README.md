@@ -54,7 +54,6 @@ yt-trend-forecaster/
 │   │   ├── 01_spark_etl_pipeline.ipynb       # PySpark đọc Parquet, tách tags, gom nhóm chuỗi thời gian
 │   │   ├── 02_train_forecasting.ipynb        # Train Prophet / LightGBM / LSTM & đánh giá MAE, RMSE
 │   │   ├── 03_topic_and_spike_mining.ipynb   # (Bổ trợ) LDA gom cụm & phát hiện đột biến
-│   │   └── 04_colab_remote_worker.ipynb      # Notebook biến Colab thành Server tính toán phụ trợ cho Local
 │   ├── src/                          # Source code Python thuần (để import vào notebook hoặc chạy script)
 │   │   ├── __init__.py
 │   │   ├── spark_processor.py        # Hàm làm sạch video_tags rỗng, nối title + category
