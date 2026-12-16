@@ -21,6 +21,7 @@ For a separate production build, set `VITE_API_BASE_URL` to the Backend's root U
 | `/login`, `/register` | JWT login and registration | `/api/v1/auth/login/`, `/register/` |
 | `/reports` | Report list (create, delete) | `/api/v1/reports/list/` |
 | `/reports/:id` | Run a 14-day forecast, poll status, forecast chart, weekly seasonality, trend slope | `/research/`, `/items/{id}/status/`, `/items/{id}/series/`, `/topics/` |
+| `/comparison` | Compare LightGBM, N-BEATSx and TFT using Notebook 07 results, charts, metrics and CSV export | Exported Notebook 07 data |
 | `/topics` | Gold topic catalog (CATEGORY/TAG) | `/api/v1/reports/topics/` |
 | `/advisor` | Level 2: channel analysis, niche suggestions, history | `/api/v1/advisor/*` |
 | `/profile` | Personal details and quota | `/api/v1/auth/profile/` |

@@ -1230,3 +1230,362 @@ textarea.input {
   font-size: 0.9rem;
   color: var(--text-secondary);
 }
+
+/* ------------------------- Model comparison ------------------------- */
+.model-comparison-page {
+  max-width: 1480px;
+  margin: 0 auto;
+}
+
+.comparison-head {
+  align-items: flex-end;
+}
+
+.comparison-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.comparison-mode {
+  display: inline-flex;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-1);
+  gap: 4px;
+}
+
+.comparison-mode button {
+  border: 0;
+  border-radius: 7px;
+  padding: 8px 14px;
+  color: var(--text-secondary);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.comparison-mode button.active {
+  color: var(--accent-contrast);
+  background: var(--accent);
+  font-weight: 600;
+}
+
+.comparison-topic-label {
+  display: grid;
+  gap: 5px;
+  min-width: min(320px, 100%);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.comparison-topic-label select {
+  font-weight: 400;
+}
+
+.comparison-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.comparison-section-head h2 {
+  font-size: 1.05rem;
+  margin-bottom: 4px;
+}
+
+.comparison-card .table-scroll {
+  overflow-x: auto;
+}
+
+.comparison-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 680px;
+}
+
+.comparison-table th,
+.comparison-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.comparison-table thead th {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.comparison-table thead th:first-child,
+.comparison-table tbody th {
+  text-align: left;
+}
+
+.comparison-table tbody th {
+  font-size: 0.9rem;
+  font-weight: 550;
+}
+
+.comparison-table tbody th small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.comparison-table tbody tr:last-child th,
+.comparison-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.comparison-table .best-cell {
+  color: var(--good-text);
+  font-weight: 650;
+}
+
+.best-badge {
+  display: inline-flex;
+  margin-left: 7px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--good) 12%, transparent);
+  color: var(--good-text);
+  font-size: 0.68rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.comparison-footnote {
+  margin: 12px 0 0;
+}
+
+.comparison-warning {
+  color: var(--warning-text);
+  font-size: 0.85rem;
+}
+
+.comparison-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.comparison-toggles label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--model-color);
+  border: 1px solid var(--border);
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.comparison-chart {
+  width: 100%;
+  height: 360px;
+}
+
+.peak-comparison-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.peak-chip {
+  display: grid;
+  grid-template-columns: 9px 1fr auto;
+  align-items: center;
+  gap: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 10px;
+  font-size: 0.78rem;
+}
+
+.peak-chip strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.peak-chip small {
+  grid-column: 2 / 4;
+  color: var(--text-secondary);
+}
+
+.peak-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--model-color);
+}
+
+.speed-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.speed-tile {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--model-color);
+  border-radius: 9px;
+  padding: 14px;
+}
+
+.speed-tile.speed-best {
+  background: var(--hover-wash);
+}
+
+.speed-model {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+}
+
+.speed-model .best-badge {
+  margin-left: 0;
+}
+
+.speed-tile strong {
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.speed-tile strong small {
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.comparison-source {
+  margin: -6px 0 0;
+}
+
+.report-stat-grid .stat-tile {
+  min-height: 118px;
+}
+
+.report-visuals > .card {
+  min-width: 0;
+}
+
+.report-progress-chart {
+  height: 260px;
+  width: 100%;
+}
+
+.report-chart-empty {
+  min-height: 140px;
+  display: grid;
+  place-items: center;
+}
+
+.report-chart-legend,
+.report-status-legend span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.report-chart-legend {
+  gap: 18px;
+  padding: 4px 0 0 12px;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+}
+
+.legend-square {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: #94a3b8;
+  flex: 0 0 auto;
+}
+
+.legend-success {
+  background: #16a34a;
+}
+
+.legend-pending {
+  background: #cbd5e1;
+}
+
+.report-status-visual {
+  min-height: 276px;
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(120px, 0.8fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.report-status-chart {
+  height: 230px;
+  position: relative;
+}
+
+.report-status-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.report-status-center strong {
+  font-size: 1.55rem;
+  line-height: 1.2;
+}
+
+.report-status-center span {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+}
+
+.report-status-legend {
+  display: grid;
+  gap: 12px;
+}
+
+.report-status-legend > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.report-status-legend strong {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 760px) {
+  .comparison-chart-head {
+    flex-direction: column;
+  }
+
+  .comparison-chart {
+    height: 300px;
+  }
+
+  .speed-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .report-status-visual {
+    grid-template-columns: minmax(125px, 1fr) minmax(105px, 0.8fr);
+  }
+}

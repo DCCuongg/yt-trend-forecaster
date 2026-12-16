@@ -21,7 +21,9 @@ export default function ForecastPanel({ item }) {
   const m = data?.summary_metrics || item.summary_metrics || {}
   const series = data?.series
   const growth = Number(m.growth_rate)
+  const hasGrowth = m.growth_rate !== null && m.growth_rate !== undefined && Number.isFinite(growth)
   const info = modelInfo(item.model_type)
+  const trend = growth > 2 ? 'tăng' : growth < -2 ? 'giảm' : 'tương đối ổn định'
 
   return (
     <Card
@@ -74,6 +76,18 @@ export default function ForecastPanel({ item }) {
           delta={Number.isFinite(growth) ? (growth > 0 ? 'Tăng' : growth < 0 ? 'Giảm' : 'Đi ngang') : null}
         />
       </div>
+
+      {hasGrowth && (
+        <Card className="forecast-explanation" title="Nhận xét tự động">
+          <p>
+            Với chủ đề <strong>{item.topic_name}</strong>, {info?.short || 'mô hình'} dự báo tổng khoảng{' '}
+            <strong>{formatNumber(m.total_predicted_views, { compact: true })} lượt xem</strong> trong {item.horizon_days} ngày,
+            xu hướng {trend} ({formatPercent(growth, { signed: true })}).
+            {m.peak_date ? <> Mức cao nhất dự kiến là {formatNumber(m.peak_views, { compact: true })} lượt xem vào <strong>{formatDate(m.peak_date)}</strong>.</> : null}
+          </p>
+          {m.peak_date && <p className="muted small">Có thể cân nhắc đăng nội dung liên quan trước ngày đỉnh dự kiến 1–2 ngày.</p>}
+        </Card>
+      )}
 
       {error && <Alert tone="critical">{error}</Alert>}
       {loading && !series ? (

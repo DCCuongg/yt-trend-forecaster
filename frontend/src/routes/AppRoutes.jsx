@@ -10,6 +10,7 @@ import { GuestRoute, PrivateRoute } from './PrivateRoute'
 // Tách bundle theo trang: Recharts chỉ tải khi mở trang có biểu đồ.
 const ReportsPage = lazy(() => import('../pages/DashboardL1/ReportsPage'))
 const ReportDetailPage = lazy(() => import('../pages/DashboardL1/ReportDetailPage'))
+const ModelComparisonPage = lazy(() => import('../pages/DashboardL1/ModelComparisonPage'))
 const TopicsPage = lazy(() => import('../pages/DashboardL1/TopicsPage'))
 const ChannelAdvisorPage = lazy(() => import('../pages/ChannelAdvisorL2/ChannelAdvisorPage'))
 const ProfilePage = lazy(() => import('../pages/Auth/ProfilePage'))
@@ -33,6 +34,7 @@ export default function AppRoutes() {
           <Route index element={<Navigate to="/reports" replace />} />
           <Route path="/reports" element={page(ReportsPage)} />
           <Route path="/reports/:reportId" element={page(ReportDetailPage)} />
+          <Route path="/comparison" element={page(ModelComparisonPage)} />
           <Route path="/topics" element={page(TopicsPage)} />
           <Route path="/advisor" element={page(ChannelAdvisorPage)} />
           <Route path="/profile" element={page(ProfilePage)} />
