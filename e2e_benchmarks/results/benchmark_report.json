@@ -1,0 +1,1395 @@
+{
+  "benchmark_metadata": {
+    "executed_at_utc": "2026-12-16T09:16:24.917279+00:00",
+    "base_url": "http://127.0.0.1:8000",
+    "api_iterations": 10,
+    "dataset_date_range": "2024-10-12 -> 2026-10-19",
+    "evaluation_window": "2026-10-06 -> 2026-10-19 (14 days)",
+    "evaluated_topics": [
+      "Entertainment",
+      "Music"
+    ],
+    "evaluated_models": [
+      "LGBM_14DAY",
+      "NBEATSX_14DAY",
+      "TFT_14DAY"
+    ]
+  },
+  "health_snapshot": {
+    "status": "HEALTHY",
+    "process_role": "web",
+    "inference_mode": "LOCAL",
+    "checks": {
+      "database": {
+        "status": "UP",
+        "latency_ms": 15.36
+      },
+      "redis": {
+        "status": "UP",
+        "latency_ms": 2.18
+      },
+      "model_registry": {
+        "initialized": true,
+        "process_role": "web",
+        "ml_model_loaded": false,
+        "metadata_loaded": true,
+        "indexed_topics_count": 116,
+        "loaded_at": "2026-12-16T09:15:23.539364+00:00",
+        "manifest": {
+          "version_timestamp": "2026-12-16T09:15:23.539364+00:00",
+          "hf_model_repo": "cuongduongok/yt-trend-forecaster-models",
+          "hf_dataset_repo": "cuongduongok/yt-trend-forecaster-gold-data",
+          "artifacts": {
+            "metadata": {
+              "filename": "model_metadata.json",
+              "size_bytes": 2919,
+              "sha256": "11063f6a478daaba24b44b3c81e7e6cd9812bf1b50d7e9946c8f399f3a67a303"
+            },
+            "model": {
+              "filename": "lgbm_trend_forecaster_14day.pkl",
+              "size_bytes": 885219,
+              "sha256": "637090e1ee8e79301caf5e8b2864cbf70c8990f96c4fa3494931c58ef703366c"
+            },
+            "gold_parquet": {
+              "filename": "gold_topic_timeseries.parquet",
+              "size_bytes": 2389720,
+              "sha256": "4042e382acc93623ed2587d8519fa52fc92517bb898fba7d20cc90e17046b412"
+            }
+          }
+        }
+      },
+      "colab_circuit_breaker": {
+        "state": "CLOSED",
+        "failure_count": 0,
+        "failure_threshold": 3,
+        "recovery_timeout_sec": 60,
+        "retry_after_sec": 0,
+        "last_error": null
+      }
+    }
+  },
+  "api_latency_benchmark": [
+    {
+      "endpoint_label": "GET /api/v1/health/",
+      "method": "GET",
+      "endpoint": "/api/v1/health/",
+      "last_status": 200,
+      "samples": 10,
+      "min_ms": 20.77,
+      "median_ms": 23.64,
+      "mean_ms": 26.49,
+      "p95_ms": 41.53,
+      "max_ms": 41.53,
+      "avg_payload_bytes": 0
+    },
+    {
+      "endpoint_label": "POST /api/v1/auth/register/",
+      "method": "POST",
+      "endpoint": "/api/v1/auth/register/",
+      "last_status": 201,
+      "samples": 1,
+      "min_ms": 497.02,
+      "median_ms": 497.02,
+      "mean_ms": 497.02,
+      "p95_ms": 497.02,
+      "max_ms": 497.02,
+      "avg_payload_bytes": 132
+    },
+    {
+      "endpoint_label": "POST /api/v1/auth/login/",
+      "method": "POST",
+      "endpoint": "/api/v1/auth/login/",
+      "last_status": 200,
+      "samples": 1,
+      "min_ms": 479.23,
+      "median_ms": 479.23,
+      "mean_ms": 479.23,
+      "p95_ms": 479.23,
+      "max_ms": 479.23,
+      "avg_payload_bytes": 489
+    },
+    {
+      "endpoint_label": "GET /api/v1/auth/profile/",
+      "method": "GET",
+      "endpoint": "/api/v1/auth/profile/",
+      "last_status": 200,
+      "samples": 10,
+      "min_ms": 19.79,
+      "median_ms": 21.89,
+      "mean_ms": 23.92,
+      "p95_ms": 33.72,
+      "max_ms": 33.72,
+      "avg_payload_bytes": 210
+    },
+    {
+      "endpoint_label": "PATCH /api/v1/auth/profile/",
+      "method": "PATCH",
+      "endpoint": "/api/v1/auth/profile/",
+      "last_status": 200,
+      "samples": 1,
+      "min_ms": 30.01,
+      "median_ms": 30.01,
+      "mean_ms": 30.01,
+      "p95_ms": 30.01,
+      "max_ms": 30.01,
+      "avg_payload_bytes": 217
+    },
+    {
+      "endpoint_label": "POST /api/v1/auth/refresh/",
+      "method": "POST",
+      "endpoint": "/api/v1/auth/refresh/",
+      "last_status": 200,
+      "samples": 1,
+      "min_ms": 68.63,
+      "median_ms": 68.63,
+      "mean_ms": 68.63,
+      "p95_ms": 68.63,
+      "max_ms": 68.63,
+      "avg_payload_bytes": 489
+    },
+    {
+      "endpoint_label": "GET /api/v1/reports/topics/",
+      "method": "GET",
+      "endpoint": "/api/v1/reports/topics/",
+      "last_status": 200,
+      "samples": 10,
+      "min_ms": 20.52,
+      "median_ms": 24.65,
+      "mean_ms": 25.52,
+      "p95_ms": 29.71,
+      "max_ms": 29.71,
+      "avg_payload_bytes": 22382
+    },
+    {
+      "endpoint_label": "GET /api/v1/reports/topics/?search=game",
+      "method": "GET",
+      "endpoint": "/api/v1/reports/topics/?search=game",
+      "last_status": 200,
+      "samples": 10,
+      "min_ms": 19.49,
+      "median_ms": 22.12,
+      "mean_ms": 23.56,
+      "p95_ms": 34.06,
+      "max_ms": 34.06,
+      "avg_payload_bytes": 780
+    },
+    {
+      "endpoint_label": "POST /api/v1/reports/list/",
+      "method": "POST",
+      "endpoint": "/api/v1/reports/list/",
+      "last_status": 201,
+      "samples": 1,
+      "min_ms": 40.42,
+      "median_ms": 40.42,
+      "mean_ms": 40.42,
+      "p95_ms": 40.42,
+      "max_ms": 40.42,
+      "avg_payload_bytes": 287
+    },
+    {
+      "endpoint_label": "PATCH /api/v1/reports/list/{id}/",
+      "method": "PATCH",
+      "endpoint": "/api/v1/reports/list/4/",
+      "last_status": 200,
+      "samples": 1,
+      "min_ms": 37.44,
+      "median_ms": 37.44,
+      "mean_ms": 37.44,
+      "p95_ms": 37.44,
+      "max_ms": 37.44,
+      "avg_payload_bytes": 257
+    },
+    {
+      "endpoint_label": "POST /api/v1/reports/research/ (Async 202 Dispatch)",
+      "method": "POST",
+      "endpoint": "/api/v1/reports/research/",
+      "last_status": 202,
+      "samples": 12,
+      "min_ms": 46.95,
+      "median_ms": 92.63,
+      "mean_ms": 120.31,
+      "p95_ms": 373.42,
+      "max_ms": 373.42,
+      "avg_payload_bytes": 301
+    },
+    {
+      "endpoint_label": "GET /api/v1/reports/research/{id}/",
+      "method": "GET",
+      "endpoint": "/api/v1/reports/research/38/",
+      "last_status": 200,
+      "samples": 6,
+      "min_ms": 26.13,
+      "median_ms": 35.29,
+      "mean_ms": 34.65,
+      "p95_ms": 41.84,
+      "max_ms": 41.84,
+      "avg_payload_bytes": 10797
+    },
+    {
+      "endpoint_label": "GET /api/v1/reports/items/{id}/series/",
+      "method": "GET",
+      "endpoint": "/api/v1/reports/items/38/series/?granularity=daily&historical_days=30",
+      "last_status": 200,
+      "samples": 6,
+      "min_ms": 24.37,
+      "median_ms": 26.75,
+      "mean_ms": 31.2,
+      "p95_ms": 52.26,
+      "max_ms": 52.26,
+      "avg_payload_bytes": 6852
+    },
+    {
+      "endpoint_label": "GET /api/v1/reports/items/{id}/status/ (Redis)",
+      "method": "GET",
+      "endpoint": "/api/v1/reports/items/{id}/status/",
+      "last_status": 200,
+      "samples": 24,
+      "min_ms": 28.49,
+      "median_ms": 38.21,
+      "mean_ms": 49.33,
+      "p95_ms": 85.06,
+      "max_ms": 99.59,
+      "avg_payload_bytes": 286
+    },
+    {
+      "endpoint_label": "GET /api/v1/reports/list/",
+      "method": "GET",
+      "endpoint": "/api/v1/reports/list/",
+      "last_status": 200,
+      "samples": 10,
+      "min_ms": 30.03,
+      "median_ms": 35.47,
+      "mean_ms": 41.7,
+      "p95_ms": 75.93,
+      "max_ms": 75.93,
+      "avg_payload_bytes": 309
+    },
+    {
+      "endpoint_label": "GET /api/v1/reports/list/{id}/",
+      "method": "GET",
+      "endpoint": "/api/v1/reports/list/4/",
+      "last_status": 200,
+      "samples": 10,
+      "min_ms": 35.22,
+      "median_ms": 42.24,
+      "mean_ms": 48.55,
+      "p95_ms": 86.05,
+      "max_ms": 86.05,
+      "avg_payload_bytes": 21591
+    },
+    {
+      "endpoint_label": "POST /api/v1/advisor/niche-recommend/",
+      "method": "POST",
+      "endpoint": "/api/v1/advisor/niche-recommend/",
+      "last_status": 200,
+      "samples": 5,
+      "min_ms": 30.42,
+      "median_ms": 37.85,
+      "mean_ms": 40.73,
+      "p95_ms": 56.46,
+      "max_ms": 56.46,
+      "avg_payload_bytes": 1547
+    },
+    {
+      "endpoint_label": "POST /api/v1/advisor/analyze-channel/ (Cold)",
+      "method": "POST",
+      "endpoint": "/api/v1/advisor/analyze-channel/",
+      "last_status": 200,
+      "samples": 1,
+      "min_ms": 48.79,
+      "median_ms": 48.79,
+      "mean_ms": 48.79,
+      "p95_ms": 48.79,
+      "max_ms": 48.79,
+      "avg_payload_bytes": 4159
+    },
+    {
+      "endpoint_label": "POST /api/v1/advisor/analyze-channel/ (Cached)",
+      "method": "POST",
+      "endpoint": "/api/v1/advisor/analyze-channel/",
+      "last_status": 200,
+      "samples": 1,
+      "min_ms": 27.42,
+      "median_ms": 27.42,
+      "mean_ms": 27.42,
+      "p95_ms": 27.42,
+      "max_ms": 27.42,
+      "avg_payload_bytes": 4157
+    },
+    {
+      "endpoint_label": "GET /api/v1/advisor/history/",
+      "method": "GET",
+      "endpoint": "/api/v1/advisor/history/",
+      "last_status": 200,
+      "samples": 1,
+      "min_ms": 25.45,
+      "median_ms": 25.45,
+      "mean_ms": 25.45,
+      "p95_ms": 25.45,
+      "max_ms": 25.45,
+      "avg_payload_bytes": 617
+    },
+    {
+      "endpoint_label": "DELETE /api/v1/reports/list/{id}/",
+      "method": "DELETE",
+      "endpoint": "/api/v1/reports/list/4/",
+      "last_status": 204,
+      "samples": 1,
+      "min_ms": 52.36,
+      "median_ms": 52.36,
+      "mean_ms": 52.36,
+      "p95_ms": 52.36,
+      "max_ms": 52.36,
+      "avg_payload_bytes": 0
+    },
+    {
+      "endpoint_label": "POST /api/v1/auth/logout/",
+      "method": "POST",
+      "endpoint": "/api/v1/auth/logout/",
+      "last_status": 205,
+      "samples": 1,
+      "min_ms": 52.43,
+      "median_ms": 52.43,
+      "mean_ms": 52.43,
+      "p95_ms": 52.43,
+      "max_ms": 52.43,
+      "avg_payload_bytes": 40
+    }
+  ],
+  "warmup_vs_cache_benchmark": [
+    {
+      "scenario": "L1 Forecast (LGBM_14DAY | Entertainment)",
+      "warmup_worker_ms": 77.0,
+      "cached_worker_ms": 1.0,
+      "worker_speedup_x": 77.0,
+      "warmup_e2e_ms": 361.01,
+      "cached_e2e_ms": 300.63,
+      "e2e_speedup_x": 1.2,
+      "cache_hit_verified": true
+    },
+    {
+      "scenario": "L1 Forecast (NBEATSX_14DAY | Entertainment)",
+      "warmup_worker_ms": 219.0,
+      "cached_worker_ms": 1.0,
+      "worker_speedup_x": 219.0,
+      "warmup_e2e_ms": 831.43,
+      "cached_e2e_ms": 349.09,
+      "e2e_speedup_x": 2.38,
+      "cache_hit_verified": true
+    },
+    {
+      "scenario": "L1 Forecast (TFT_14DAY | Entertainment)",
+      "warmup_worker_ms": 97.0,
+      "cached_worker_ms": 1.0,
+      "worker_speedup_x": 97.0,
+      "warmup_e2e_ms": 470.18,
+      "cached_e2e_ms": 367.95,
+      "e2e_speedup_x": 1.28,
+      "cache_hit_verified": true
+    },
+    {
+      "scenario": "L1 Forecast (LGBM_14DAY | Music)",
+      "warmup_worker_ms": 34.0,
+      "cached_worker_ms": 1.0,
+      "worker_speedup_x": 34.0,
+      "warmup_e2e_ms": 338.25,
+      "cached_e2e_ms": 115.88,
+      "e2e_speedup_x": 2.92,
+      "cache_hit_verified": true
+    },
+    {
+      "scenario": "L1 Forecast (NBEATSX_14DAY | Music)",
+      "warmup_worker_ms": 165.0,
+      "cached_worker_ms": 1.0,
+      "worker_speedup_x": 165.0,
+      "warmup_e2e_ms": 285.24,
+      "cached_e2e_ms": 369.5,
+      "e2e_speedup_x": 0.77,
+      "cache_hit_verified": true
+    },
+    {
+      "scenario": "L1 Forecast (TFT_14DAY | Music)",
+      "warmup_worker_ms": 107.0,
+      "cached_worker_ms": 1.0,
+      "worker_speedup_x": 107.0,
+      "warmup_e2e_ms": 313.53,
+      "cached_e2e_ms": 334.28,
+      "e2e_speedup_x": 0.94,
+      "cache_hit_verified": true
+    },
+    {
+      "scenario": "L2 Channel Advisor (@MrBeast)",
+      "warmup_worker_ms": 48.79,
+      "cached_worker_ms": 27.42,
+      "worker_speedup_x": 1.78,
+      "warmup_e2e_ms": 48.79,
+      "cached_e2e_ms": 27.42,
+      "e2e_speedup_x": 1.78,
+      "cache_hit_verified": true
+    }
+  ],
+  "optimization_checks": {
+    "redis_status_polling": {
+      "total_polls": 24,
+      "redis_source_hits": 24,
+      "latency_stats": {
+        "count": 24,
+        "min_ms": 28.49,
+        "median_ms": 38.21,
+        "mean_ms": 49.33,
+        "p95_ms": 85.06,
+        "max_ms": 99.59
+      },
+      "observed_x_poll_interval_ms_headers": [
+        "0",
+        "1000",
+        "2000"
+      ]
+    },
+    "payload_splitting_and_lazy_hydration": {
+      "report_list_avg_bytes": 309,
+      "report_detail_avg_bytes": 21591,
+      "list_vs_detail_bandwidth_saved_pct": 98.57,
+      "total_items_in_report": 12,
+      "hydrated_series_flags_per_item": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "lazy_hydration_verified": true
+    },
+    "role_based_resource_isolation": {
+      "web_process_role": "web",
+      "web_ml_model_loaded": false,
+      "web_indexed_topics_count": 116,
+      "isolation_verified": true
+    },
+    "atomic_concurrent_dispatch": {
+      "concurrent_requests_sent": 6,
+      "accepted_http_202_count": 6,
+      "quota_before": 88,
+      "quota_after": 82,
+      "quota_deducted": 6,
+      "atomic_consistency_verified": true,
+      "dispatch_latencies_ms": [
+        102.2,
+        121.64,
+        130.61,
+        133.05,
+        137.51,
+        140.18
+      ]
+    }
+  },
+  "model_accuracy_14d": [
+    {
+      "topic_name": "Entertainment",
+      "model_type": "LGBM_14DAY",
+      "model_name": "lgbm_trend_forecaster_14day.pkl",
+      "target_date": "2026-10-06",
+      "horizon_days": 14,
+      "status": "SUCCESS",
+      "warmup_worker_ms": 77.0,
+      "cached_worker_ms": 1.0,
+      "speedup_x": 77.0,
+      "actual_total_views": 9426016196,
+      "predicted_total_views": 9166559798,
+      "total_volume_bias_pct": -2.75,
+      "mae": 30892506.29,
+      "rmse": 36815309.75,
+      "mape_pct": 4.53,
+      "wape_pct": 4.59,
+      "actual_peak_date": "2026-10-19",
+      "predicted_peak_date": "2026-10-06",
+      "peak_timing_error_days": 13,
+      "interval_coverage_pct": 100.0,
+      "daily_comparison": [
+        {
+          "ds": "2026-10-06",
+          "actual_views": 687419529,
+          "predicted_views": 665230649,
+          "lower_bound": 551542731,
+          "upper_bound": 778918567,
+          "abs_error": 22188880.0,
+          "pct_error": 3.23
+        },
+        {
+          "ds": "2026-10-07",
+          "actual_views": 702039585,
+          "predicted_views": 649208346,
+          "lower_bound": 533820652,
+          "upper_bound": 764596041,
+          "abs_error": 52831239.0,
+          "pct_error": 7.53
+        },
+        {
+          "ds": "2026-10-08",
+          "actual_views": 711503913,
+          "predicted_views": 641431700,
+          "lower_bound": 525609940,
+          "upper_bound": 757253459,
+          "abs_error": 70072213.0,
+          "pct_error": 9.85
+        },
+        {
+          "ds": "2026-10-09",
+          "actual_views": 700050669,
+          "predicted_views": 653175724,
+          "lower_bound": 533814197,
+          "upper_bound": 772537251,
+          "abs_error": 46874945.0,
+          "pct_error": 6.7
+        },
+        {
+          "ds": "2026-10-10",
+          "actual_views": 681787359,
+          "predicted_views": 657728855,
+          "lower_bound": 536330525,
+          "upper_bound": 779127185,
+          "abs_error": 24058504.0,
+          "pct_error": 3.53
+        },
+        {
+          "ds": "2026-10-11",
+          "actual_views": 667013120,
+          "predicted_views": 658003514,
+          "lower_bound": 535492629,
+          "upper_bound": 780514399,
+          "abs_error": 9009606.0,
+          "pct_error": 1.35
+        },
+        {
+          "ds": "2026-10-12",
+          "actual_views": 636654358,
+          "predicted_views": 655916213,
+          "lower_bound": 532837005,
+          "upper_bound": 778995422,
+          "abs_error": 19261855.0,
+          "pct_error": 3.03
+        },
+        {
+          "ds": "2026-10-13",
+          "actual_views": 610027276,
+          "predicted_views": 655305836,
+          "lower_bound": 531461974,
+          "upper_bound": 779149698,
+          "abs_error": 45278560.0,
+          "pct_error": 7.42
+        },
+        {
+          "ds": "2026-10-14",
+          "actual_views": 633923108,
+          "predicted_views": 655053136,
+          "lower_bound": 530439019,
+          "upper_bound": 779667253,
+          "abs_error": 21130028.0,
+          "pct_error": 3.33
+        },
+        {
+          "ds": "2026-10-15",
+          "actual_views": 669734414,
+          "predicted_views": 655053136,
+          "lower_bound": 529670725,
+          "upper_bound": 780435547,
+          "abs_error": 14681278.0,
+          "pct_error": 2.19
+        },
+        {
+          "ds": "2026-10-16",
+          "actual_views": 679236369,
+          "predicted_views": 654408312,
+          "lower_bound": 528423371,
+          "upper_bound": 780393253,
+          "abs_error": 24828057.0,
+          "pct_error": 3.66
+        },
+        {
+          "ds": "2026-10-17",
+          "actual_views": 655303829,
+          "predicted_views": 656152731,
+          "lower_bound": 529139641,
+          "upper_bound": 783165821,
+          "abs_error": 848902.0,
+          "pct_error": 0.13
+        },
+        {
+          "ds": "2026-10-18",
+          "actual_views": 674580482,
+          "predicted_views": 655177508,
+          "lower_bound": 527692676,
+          "upper_bound": 782662340,
+          "abs_error": 19402974.0,
+          "pct_error": 2.88
+        },
+        {
+          "ds": "2026-10-19",
+          "actual_views": 716742185,
+          "predicted_views": 654714138,
+          "lower_bound": 526686394,
+          "upper_bound": 782741883,
+          "abs_error": 62028047.0,
+          "pct_error": 8.65
+        }
+      ]
+    },
+    {
+      "topic_name": "Entertainment",
+      "model_type": "NBEATSX_14DAY",
+      "model_name": "N-BEATSx 14 ngày",
+      "target_date": "2026-10-06",
+      "horizon_days": 14,
+      "status": "SUCCESS",
+      "warmup_worker_ms": 219.0,
+      "cached_worker_ms": 1.0,
+      "speedup_x": 219.0,
+      "actual_total_views": 9426016196,
+      "predicted_total_views": 9801123008,
+      "total_volume_bias_pct": 3.98,
+      "mae": 38872635.0,
+      "rmse": 46736875.63,
+      "mape_pct": 5.93,
+      "wape_pct": 5.77,
+      "actual_peak_date": "2026-10-19",
+      "predicted_peak_date": "2026-10-19",
+      "peak_timing_error_days": 0,
+      "interval_coverage_pct": 100.0,
+      "daily_comparison": [
+        {
+          "ds": "2026-10-06",
+          "actual_views": 687419529,
+          "predicted_views": 668700736,
+          "lower_bound": 599722816,
+          "upper_bound": 757291904,
+          "abs_error": 18718793.0,
+          "pct_error": 2.72
+        },
+        {
+          "ds": "2026-10-07",
+          "actual_views": 702039585,
+          "predicted_views": 670630528,
+          "lower_bound": 565705728,
+          "upper_bound": 783259712,
+          "abs_error": 31409057.0,
+          "pct_error": 4.47
+        },
+        {
+          "ds": "2026-10-08",
+          "actual_views": 711503913,
+          "predicted_views": 688920704,
+          "lower_bound": 555444480,
+          "upper_bound": 850529664,
+          "abs_error": 22583209.0,
+          "pct_error": 3.17
+        },
+        {
+          "ds": "2026-10-09",
+          "actual_views": 700050669,
+          "predicted_views": 691741312,
+          "lower_bound": 547665792,
+          "upper_bound": 880593152,
+          "abs_error": 8309357.0,
+          "pct_error": 1.19
+        },
+        {
+          "ds": "2026-10-10",
+          "actual_views": 681787359,
+          "predicted_views": 678252736,
+          "lower_bound": 524910720,
+          "upper_bound": 945260480,
+          "abs_error": 3534623.0,
+          "pct_error": 0.52
+        },
+        {
+          "ds": "2026-10-11",
+          "actual_views": 667013120,
+          "predicted_views": 679797376,
+          "lower_bound": 518380576,
+          "upper_bound": 967875072,
+          "abs_error": 12784256.0,
+          "pct_error": 1.92
+        },
+        {
+          "ds": "2026-10-12",
+          "actual_views": 636654358,
+          "predicted_views": 705096128,
+          "lower_bound": 502842720,
+          "upper_bound": 1000623040,
+          "abs_error": 68441770.0,
+          "pct_error": 10.75
+        },
+        {
+          "ds": "2026-10-13",
+          "actual_views": 610027276,
+          "predicted_views": 698550912,
+          "lower_bound": 497255680,
+          "upper_bound": 1031739136,
+          "abs_error": 88523636.0,
+          "pct_error": 14.51
+        },
+        {
+          "ds": "2026-10-14",
+          "actual_views": 633923108,
+          "predicted_views": 709117056,
+          "lower_bound": 502006272,
+          "upper_bound": 1028663680,
+          "abs_error": 75193948.0,
+          "pct_error": 11.86
+        },
+        {
+          "ds": "2026-10-15",
+          "actual_views": 669734414,
+          "predicted_views": 715434624,
+          "lower_bound": 465884416,
+          "upper_bound": 1111051136,
+          "abs_error": 45700210.0,
+          "pct_error": 6.82
+        },
+        {
+          "ds": "2026-10-16",
+          "actual_views": 679236369,
+          "predicted_views": 724006272,
+          "lower_bound": 494190912,
+          "upper_bound": 1055360192,
+          "abs_error": 44769903.0,
+          "pct_error": 6.59
+        },
+        {
+          "ds": "2026-10-17",
+          "actual_views": 655303829,
+          "predicted_views": 715744448,
+          "lower_bound": 482800864,
+          "upper_bound": 1125894656,
+          "abs_error": 60440619.0,
+          "pct_error": 9.22
+        },
+        {
+          "ds": "2026-10-18",
+          "actual_views": 674580482,
+          "predicted_views": 722798912,
+          "lower_bound": 496999616,
+          "upper_bound": 1086796800,
+          "abs_error": 48218430.0,
+          "pct_error": 7.15
+        },
+        {
+          "ds": "2026-10-19",
+          "actual_views": 716742185,
+          "predicted_views": 732331264,
+          "lower_bound": 483288064,
+          "upper_bound": 1194160640,
+          "abs_error": 15589079.0,
+          "pct_error": 2.17
+        }
+      ]
+    },
+    {
+      "topic_name": "Entertainment",
+      "model_type": "TFT_14DAY",
+      "model_name": "TFT 14 ngày",
+      "target_date": "2026-10-06",
+      "horizon_days": 14,
+      "status": "SUCCESS",
+      "warmup_worker_ms": 97.0,
+      "cached_worker_ms": 1.0,
+      "speedup_x": 97.0,
+      "actual_total_views": 9426016196,
+      "predicted_total_views": 8701485184,
+      "total_volume_bias_pct": -7.69,
+      "mae": 53204236.29,
+      "rmse": 59237218.35,
+      "mape_pct": 7.75,
+      "wape_pct": 7.9,
+      "actual_peak_date": "2026-10-19",
+      "predicted_peak_date": "2026-10-07",
+      "peak_timing_error_days": 12,
+      "interval_coverage_pct": 78.57,
+      "daily_comparison": [
+        {
+          "ds": "2026-10-06",
+          "actual_views": 687419529,
+          "predicted_views": 623556480,
+          "lower_bound": 544376896,
+          "upper_bound": 693182528,
+          "abs_error": 63863049.0,
+          "pct_error": 9.29
+        },
+        {
+          "ds": "2026-10-07",
+          "actual_views": 702039585,
+          "predicted_views": 627516416,
+          "lower_bound": 532642432,
+          "upper_bound": 680101952,
+          "abs_error": 74523169.0,
+          "pct_error": 10.62
+        },
+        {
+          "ds": "2026-10-08",
+          "actual_views": 711503913,
+          "predicted_views": 626756800,
+          "lower_bound": 528470176,
+          "upper_bound": 681843712,
+          "abs_error": 84747113.0,
+          "pct_error": 11.91
+        },
+        {
+          "ds": "2026-10-09",
+          "actual_views": 700050669,
+          "predicted_views": 624413376,
+          "lower_bound": 521633312,
+          "upper_bound": 688435200,
+          "abs_error": 75637293.0,
+          "pct_error": 10.8
+        },
+        {
+          "ds": "2026-10-10",
+          "actual_views": 681787359,
+          "predicted_views": 622969216,
+          "lower_bound": 507088992,
+          "upper_bound": 699568576,
+          "abs_error": 58818143.0,
+          "pct_error": 8.63
+        },
+        {
+          "ds": "2026-10-11",
+          "actual_views": 667013120,
+          "predicted_views": 620423296,
+          "lower_bound": 495874496,
+          "upper_bound": 737545600,
+          "abs_error": 46589824.0,
+          "pct_error": 6.98
+        },
+        {
+          "ds": "2026-10-12",
+          "actual_views": 636654358,
+          "predicted_views": 620464704,
+          "lower_bound": 501461408,
+          "upper_bound": 739668672,
+          "abs_error": 16189654.0,
+          "pct_error": 2.54
+        },
+        {
+          "ds": "2026-10-13",
+          "actual_views": 610027276,
+          "predicted_views": 620191424,
+          "lower_bound": 490489216,
+          "upper_bound": 745141568,
+          "abs_error": 10164148.0,
+          "pct_error": 1.67
+        },
+        {
+          "ds": "2026-10-14",
+          "actual_views": 633923108,
+          "predicted_views": 622170048,
+          "lower_bound": 486524640,
+          "upper_bound": 724724672,
+          "abs_error": 11753060.0,
+          "pct_error": 1.85
+        },
+        {
+          "ds": "2026-10-15",
+          "actual_views": 669734414,
+          "predicted_views": 620568896,
+          "lower_bound": 483819712,
+          "upper_bound": 729086464,
+          "abs_error": 49165518.0,
+          "pct_error": 7.34
+        },
+        {
+          "ds": "2026-10-16",
+          "actual_views": 679236369,
+          "predicted_views": 618594176,
+          "lower_bound": 480149824,
+          "upper_bound": 740289664,
+          "abs_error": 60642193.0,
+          "pct_error": 8.93
+        },
+        {
+          "ds": "2026-10-17",
+          "actual_views": 655303829,
+          "predicted_views": 618134208,
+          "lower_bound": 470410464,
+          "upper_bound": 756197632,
+          "abs_error": 37169621.0,
+          "pct_error": 5.67
+        },
+        {
+          "ds": "2026-10-18",
+          "actual_views": 674580482,
+          "predicted_views": 617713408,
+          "lower_bound": 466971424,
+          "upper_bound": 778091648,
+          "abs_error": 56867074.0,
+          "pct_error": 8.43
+        },
+        {
+          "ds": "2026-10-19",
+          "actual_views": 716742185,
+          "predicted_views": 618012736,
+          "lower_bound": 471820352,
+          "upper_bound": 781214528,
+          "abs_error": 98729449.0,
+          "pct_error": 13.77
+        }
+      ]
+    },
+    {
+      "topic_name": "Music",
+      "model_type": "LGBM_14DAY",
+      "model_name": "lgbm_trend_forecaster_14day.pkl",
+      "target_date": "2026-10-06",
+      "horizon_days": 14,
+      "status": "SUCCESS",
+      "warmup_worker_ms": 34.0,
+      "cached_worker_ms": 1.0,
+      "speedup_x": 34.0,
+      "actual_total_views": 38863491556,
+      "predicted_total_views": 40727918639,
+      "total_volume_bias_pct": 4.8,
+      "mae": 141095613.21,
+      "rmse": 158255794.82,
+      "mape_pct": 5.16,
+      "wape_pct": 5.08,
+      "actual_peak_date": "2026-10-09",
+      "predicted_peak_date": "2026-10-14",
+      "peak_timing_error_days": 5,
+      "interval_coverage_pct": 100.0,
+      "daily_comparison": [
+        {
+          "ds": "2026-10-06",
+          "actual_views": 2811602775,
+          "predicted_views": 2906080832,
+          "lower_bound": 2409431618,
+          "upper_bound": 3402730046,
+          "abs_error": 94478057.0,
+          "pct_error": 3.36
+        },
+        {
+          "ds": "2026-10-07",
+          "actual_views": 2813694991,
+          "predicted_views": 2941530344,
+          "lower_bound": 2418714507,
+          "upper_bound": 3464346181,
+          "abs_error": 127835353.0,
+          "pct_error": 4.54
+        },
+        {
+          "ds": "2026-10-08",
+          "actual_views": 2875517206,
+          "predicted_views": 2948919270,
+          "lower_bound": 2416440101,
+          "upper_bound": 3481398438,
+          "abs_error": 73402064.0,
+          "pct_error": 2.55
+        },
+        {
+          "ds": "2026-10-09",
+          "actual_views": 2916903789,
+          "predicted_views": 2893149372,
+          "lower_bound": 2364454390,
+          "upper_bound": 3421844355,
+          "abs_error": 23754417.0,
+          "pct_error": 0.81
+        },
+        {
+          "ds": "2026-10-10",
+          "actual_views": 2899127441,
+          "predicted_views": 2867426107,
+          "lower_bound": 2338179536,
+          "upper_bound": 3396672679,
+          "abs_error": 31701334.0,
+          "pct_error": 1.09
+        },
+        {
+          "ds": "2026-10-11",
+          "actual_views": 2665184691,
+          "predicted_views": 2843345849,
+          "lower_bound": 2313955339,
+          "upper_bound": 3372736359,
+          "abs_error": 178161158.0,
+          "pct_error": 6.68
+        },
+        {
+          "ds": "2026-10-12",
+          "actual_views": 2642972670,
+          "predicted_views": 2879526609,
+          "lower_bound": 2339198668,
+          "upper_bound": 3419854550,
+          "abs_error": 236553939.0,
+          "pct_error": 8.95
+        },
+        {
+          "ds": "2026-10-13",
+          "actual_views": 2700692363,
+          "predicted_views": 2898627649,
+          "lower_bound": 2350826572,
+          "upper_bound": 3446428725,
+          "abs_error": 197935286.0,
+          "pct_error": 7.33
+        },
+        {
+          "ds": "2026-10-14",
+          "actual_views": 2681077274,
+          "predicted_views": 2953917620,
+          "lower_bound": 2391978724,
+          "upper_bound": 3515856517,
+          "abs_error": 272840346.0,
+          "pct_error": 10.18
+        },
+        {
+          "ds": "2026-10-15",
+          "actual_views": 2704276630,
+          "predicted_views": 2910041493,
+          "lower_bound": 2353036271,
+          "upper_bound": 3467046715,
+          "abs_error": 205764863.0,
+          "pct_error": 7.61
+        },
+        {
+          "ds": "2026-10-16",
+          "actual_views": 2761213608,
+          "predicted_views": 2937462869,
+          "lower_bound": 2371950360,
+          "upper_bound": 3502975377,
+          "abs_error": 176249261.0,
+          "pct_error": 6.38
+        },
+        {
+          "ds": "2026-10-17",
+          "actual_views": 2801954829,
+          "predicted_views": 2940302299,
+          "lower_bound": 2371140788,
+          "upper_bound": 3509463811,
+          "abs_error": 138347470.0,
+          "pct_error": 4.94
+        },
+        {
+          "ds": "2026-10-18",
+          "actual_views": 2798881288,
+          "predicted_views": 2889192924,
+          "lower_bound": 2327012035,
+          "upper_bound": 3451373812,
+          "abs_error": 90311636.0,
+          "pct_error": 3.23
+        },
+        {
+          "ds": "2026-10-19",
+          "actual_views": 2790392001,
+          "predicted_views": 2918395402,
+          "lower_bound": 2347710335,
+          "upper_bound": 3489080468,
+          "abs_error": 128003401.0,
+          "pct_error": 4.59
+        }
+      ]
+    },
+    {
+      "topic_name": "Music",
+      "model_type": "NBEATSX_14DAY",
+      "model_name": "N-BEATSx 14 ngày",
+      "target_date": "2026-10-06",
+      "horizon_days": 14,
+      "status": "SUCCESS",
+      "warmup_worker_ms": 165.0,
+      "cached_worker_ms": 1.0,
+      "speedup_x": 165.0,
+      "actual_total_views": 38863491556,
+      "predicted_total_views": 37435627520,
+      "total_volume_bias_pct": -3.67,
+      "mae": 109254957.86,
+      "rmse": 132414458.57,
+      "mape_pct": 3.89,
+      "wape_pct": 3.94,
+      "actual_peak_date": "2026-10-09",
+      "predicted_peak_date": "2026-10-08",
+      "peak_timing_error_days": 1,
+      "interval_coverage_pct": 100.0,
+      "daily_comparison": [
+        {
+          "ds": "2026-10-06",
+          "actual_views": 2811602775,
+          "predicted_views": 2761020416,
+          "lower_bound": 2517264896,
+          "upper_bound": 2830825984,
+          "abs_error": 50582359.0,
+          "pct_error": 1.8
+        },
+        {
+          "ds": "2026-10-07",
+          "actual_views": 2813694991,
+          "predicted_views": 2772848896,
+          "lower_bound": 2422733312,
+          "upper_bound": 2889096448,
+          "abs_error": 40846095.0,
+          "pct_error": 1.45
+        },
+        {
+          "ds": "2026-10-08",
+          "actual_views": 2875517206,
+          "predicted_views": 2775414016,
+          "lower_bound": 2230765824,
+          "upper_bound": 2901626112,
+          "abs_error": 100103190.0,
+          "pct_error": 3.48
+        },
+        {
+          "ds": "2026-10-09",
+          "actual_views": 2916903789,
+          "predicted_views": 2757387520,
+          "lower_bound": 2216903936,
+          "upper_bound": 2964542208,
+          "abs_error": 159516269.0,
+          "pct_error": 5.47
+        },
+        {
+          "ds": "2026-10-10",
+          "actual_views": 2899127441,
+          "predicted_views": 2660391424,
+          "lower_bound": 2239475968,
+          "upper_bound": 2977165824,
+          "abs_error": 238736017.0,
+          "pct_error": 8.23
+        },
+        {
+          "ds": "2026-10-11",
+          "actual_views": 2665184691,
+          "predicted_views": 2697752832,
+          "lower_bound": 2223899904,
+          "upper_bound": 3095733248,
+          "abs_error": 32568141.0,
+          "pct_error": 1.22
+        },
+        {
+          "ds": "2026-10-12",
+          "actual_views": 2642972670,
+          "predicted_views": 2661257216,
+          "lower_bound": 2142201856,
+          "upper_bound": 3129257728,
+          "abs_error": 18284546.0,
+          "pct_error": 0.69
+        },
+        {
+          "ds": "2026-10-13",
+          "actual_views": 2700692363,
+          "predicted_views": 2622337536,
+          "lower_bound": 2147224448,
+          "upper_bound": 3157681920,
+          "abs_error": 78354827.0,
+          "pct_error": 2.9
+        },
+        {
+          "ds": "2026-10-14",
+          "actual_views": 2681077274,
+          "predicted_views": 2651578368,
+          "lower_bound": 2145941248,
+          "upper_bound": 3067383040,
+          "abs_error": 29498906.0,
+          "pct_error": 1.1
+        },
+        {
+          "ds": "2026-10-15",
+          "actual_views": 2704276630,
+          "predicted_views": 2659994368,
+          "lower_bound": 2056717056,
+          "upper_bound": 3139563008,
+          "abs_error": 44282262.0,
+          "pct_error": 1.64
+        },
+        {
+          "ds": "2026-10-16",
+          "actual_views": 2761213608,
+          "predicted_views": 2594131200,
+          "lower_bound": 2039510400,
+          "upper_bound": 3148677120,
+          "abs_error": 167082408.0,
+          "pct_error": 6.05
+        },
+        {
+          "ds": "2026-10-17",
+          "actual_views": 2801954829,
+          "predicted_views": 2625095680,
+          "lower_bound": 1975829248,
+          "upper_bound": 3173153792,
+          "abs_error": 176859149.0,
+          "pct_error": 6.31
+        },
+        {
+          "ds": "2026-10-18",
+          "actual_views": 2798881288,
+          "predicted_views": 2634495744,
+          "lower_bound": 2025343104,
+          "upper_bound": 3137059072,
+          "abs_error": 164385544.0,
+          "pct_error": 5.87
+        },
+        {
+          "ds": "2026-10-19",
+          "actual_views": 2790392001,
+          "predicted_views": 2561922304,
+          "lower_bound": 1994793216,
+          "upper_bound": 3200533248,
+          "abs_error": 228469697.0,
+          "pct_error": 8.19
+        }
+      ]
+    },
+    {
+      "topic_name": "Music",
+      "model_type": "TFT_14DAY",
+      "model_name": "TFT 14 ngày",
+      "target_date": "2026-10-06",
+      "horizon_days": 14,
+      "status": "SUCCESS",
+      "warmup_worker_ms": 107.0,
+      "cached_worker_ms": 1.0,
+      "speedup_x": 107.0,
+      "actual_total_views": 38863491556,
+      "predicted_total_views": 37772391424,
+      "total_volume_bias_pct": -2.81,
+      "mae": 89225075.29,
+      "rmse": 107987731.33,
+      "mape_pct": 3.16,
+      "wape_pct": 3.21,
+      "actual_peak_date": "2026-10-09",
+      "predicted_peak_date": "2026-10-07",
+      "peak_timing_error_days": 2,
+      "interval_coverage_pct": 100.0,
+      "daily_comparison": [
+        {
+          "ds": "2026-10-06",
+          "actual_views": 2811602775,
+          "predicted_views": 2701109504,
+          "lower_bound": 2380835584,
+          "upper_bound": 2958338816,
+          "abs_error": 110493271.0,
+          "pct_error": 3.93
+        },
+        {
+          "ds": "2026-10-07",
+          "actual_views": 2813694991,
+          "predicted_views": 2739514880,
+          "lower_bound": 2312188928,
+          "upper_bound": 2974696704,
+          "abs_error": 74180111.0,
+          "pct_error": 2.64
+        },
+        {
+          "ds": "2026-10-08",
+          "actual_views": 2875517206,
+          "predicted_views": 2734190336,
+          "lower_bound": 2287675904,
+          "upper_bound": 2984557056,
+          "abs_error": 141326870.0,
+          "pct_error": 4.91
+        },
+        {
+          "ds": "2026-10-09",
+          "actual_views": 2916903789,
+          "predicted_views": 2723281408,
+          "lower_bound": 2260277760,
+          "upper_bound": 3010243584,
+          "abs_error": 193622381.0,
+          "pct_error": 6.64
+        },
+        {
+          "ds": "2026-10-10",
+          "actual_views": 2899127441,
+          "predicted_views": 2714874624,
+          "lower_bound": 2210358016,
+          "upper_bound": 3041228544,
+          "abs_error": 184252817.0,
+          "pct_error": 6.36
+        },
+        {
+          "ds": "2026-10-11",
+          "actual_views": 2665184691,
+          "predicted_views": 2677846272,
+          "lower_bound": 2136085248,
+          "upper_bound": 3182508800,
+          "abs_error": 12661581.0,
+          "pct_error": 0.48
+        },
+        {
+          "ds": "2026-10-12",
+          "actual_views": 2642972670,
+          "predicted_views": 2679389184,
+          "lower_bound": 2147654912,
+          "upper_bound": 3205891584,
+          "abs_error": 36416514.0,
+          "pct_error": 1.38
+        },
+        {
+          "ds": "2026-10-13",
+          "actual_views": 2700692363,
+          "predicted_views": 2677248768,
+          "lower_bound": 2091276544,
+          "upper_bound": 3231343872,
+          "abs_error": 23443595.0,
+          "pct_error": 0.87
+        },
+        {
+          "ds": "2026-10-14",
+          "actual_views": 2681077274,
+          "predicted_views": 2711024640,
+          "lower_bound": 2080812288,
+          "upper_bound": 3171474176,
+          "abs_error": 29947366.0,
+          "pct_error": 1.12
+        },
+        {
+          "ds": "2026-10-15",
+          "actual_views": 2704276630,
+          "predicted_views": 2703325952,
+          "lower_bound": 2070009472,
+          "upper_bound": 3184494336,
+          "abs_error": 950678.0,
+          "pct_error": 0.04
+        },
+        {
+          "ds": "2026-10-16",
+          "actual_views": 2761213608,
+          "predicted_views": 2691995648,
+          "lower_bound": 2055064320,
+          "upper_bound": 3222960384,
+          "abs_error": 69217960.0,
+          "pct_error": 2.51
+        },
+        {
+          "ds": "2026-10-17",
+          "actual_views": 2801954829,
+          "predicted_views": 2685308672,
+          "lower_bound": 2005300480,
+          "upper_bound": 3282743552,
+          "abs_error": 116646157.0,
+          "pct_error": 4.16
+        },
+        {
+          "ds": "2026-10-18",
+          "actual_views": 2798881288,
+          "predicted_views": 2666511104,
+          "lower_bound": 1985755904,
+          "upper_bound": 3386302976,
+          "abs_error": 132370184.0,
+          "pct_error": 4.73
+        },
+        {
+          "ds": "2026-10-19",
+          "actual_views": 2790392001,
+          "predicted_views": 2666770432,
+          "lower_bound": 2007451136,
+          "upper_bound": 3401567232,
+          "abs_error": 123621569.0,
+          "pct_error": 4.43
+        }
+      ]
+    }
+  ]
+}

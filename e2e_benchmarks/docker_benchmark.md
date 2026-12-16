@@ -1,6 +1,6 @@
 # Hướng Dẫn Chạy E2E Live Docker Benchmark (`yt-trend-forecaster`)
 
-Thư mục `e2e_benchmarks/` chứa kịch bản kiểm thử hiệu năng và đánh giá độ chính xác thực tế (`run_live_docker_benchmark.py`) dành cho hệ thống Backend khi đang vận hành đầy đủ trên **Docker Compose** (`db`, `redis`, `backend`, `worker`).
+Thư mục `e2e_benchmarks/` chứa kịch bản kiểm thử hiệu năng và đánh giá độ chính xác thực tế (`e2e_live_docker_benchmark_script.py`) dành cho hệ thống Backend khi đang vận hành đầy đủ trên **Docker Compose** (`db`, `redis`, `backend`, `worker`).
 
 ---
 
@@ -44,7 +44,7 @@ curl -s http://localhost:8000/api/v1/health/
 Nếu môi trường Python trên máy của bạn đã có `pandas` và `pyarrow`, chạy lệnh sau tại thư mục gốc `yt-trend-forecaster`:
 
 ```bash
-python e2e_benchmarks/run_live_docker_benchmark.py --base-url http://localhost:8000 --api-iterations 10
+python e2e_benchmarks/e2e_live_docker_benchmark_script.py --base-url http://localhost:8000 --api-iterations 10
 ```
 
 ### Cách 2: Chạy qua container `yt_trend_backend` (Không cần cài thêm thư viện trên máy Host)
@@ -53,12 +53,13 @@ Do thư mục `./backend` được mount vào `/app` trong container, bạn có 
 
 ```bash
 docker compose exec -T backend python -c "import pathlib, urllib.request; print('Container Python ready')"
-docker run --rm --network host \
+MSYS_NO_PATHCONV=1 docker run --rm --network host \
   -v "$(pwd)/e2e_benchmarks:/benchmarks" \
   -v "$(pwd)/backend/data_cache:/app/data_cache:ro" \
   yt-trend-forecaster-backend \
-  python /benchmarks/run_live_docker_benchmark.py \
+  python /benchmarks/e2e_live_docker_benchmark_script.py \
     --base-url http://127.0.0.1:8000 \
+    --api-iterations 10 \
     --output-dir /benchmarks/results
 ```
 
